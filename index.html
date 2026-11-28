@@ -229,6 +229,9 @@
   .pl-mh{border-top:1.5px solid #8f8f8f;margin-top:26px;padding-top:6px;font-size:12px;letter-spacing:.06em;color:var(--muted)}
   .pl-memo{width:100%;border:0;border-bottom:1.5px solid #8f8f8f;background:none;color:var(--ink);font:inherit;font-size:15px;line-height:1.6;padding:8px 2px;min-height:90px;resize:none;overflow:hidden}
   .pl-saved{font-size:11px;color:var(--muted);text-align:right;margin-top:8px;min-height:14px}
+  .wnav{display:flex;gap:6px;padding:8px 8px 6px;border-bottom:1px solid var(--line)}
+  .wnav button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;padding:6px 0;border-radius:8px;cursor:pointer}
+  .wnav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -247,7 +250,7 @@
       <button id="vMavs">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.2</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.3</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -414,8 +417,10 @@
   function mondayOf(d){ const x=new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
   const monday = mondayOf(new Date());
   const weekKey = monday.getFullYear()+"-"+String(monday.getMonth()+1).padStart(2,"0")+"-"+String(monday.getDate()).padStart(2,"0");
-  function dateOf(i){ const x=new Date(monday); x.setDate(x.getDate()+i); return x; }
-  (function(){ const s=dateOf(0), e=dateOf(6); $("weekLabel").textContent=`${s.getMonth()+1}월 ${s.getDate()}일 – ${e.getMonth()+1}월 ${e.getDate()}일`; })();
+  var weekOff=0; // 0 = 이번 주, 1 = 다음 주
+  function dateOf(i){ const x=new Date(monday); x.setDate(x.getDate()+i+7*weekOff); return x; }
+  function updWeekLabel(){ const s=dateOf(0), e=dateOf(6); $("weekLabel").textContent=`${s.getMonth()+1}월 ${s.getDate()}일 – ${e.getMonth()+1}월 ${e.getDate()}일`; }
+  updWeekLabel();
 
   const fmt = m => { const h=Math.floor(m/60), mm=m%60; return String(h).padStart(2,"0")+":"+String(mm).padStart(2,"0"); };
   const isNba = ev => String(ev.id).startsWith("mavs");
@@ -483,7 +488,7 @@
   function renderDays(){
     const list = view==="day" ? state.tasks.filter(t=>t.day===selDay) : state.tasks;
     const done = list.filter(isDone).length;
-    $("prog").textContent = list.length ? `${view==="day"?DAYS[selDay]+"요일":"이번 주"} ${done}/${list.length} 완료` : "";
+    $("prog").textContent = list.length ? `${weekOff?"다음 주":"이번 주"} ${done}/${list.length} 완료` : "";
   }
 
   function taskEl(t, compact){
@@ -521,7 +526,7 @@
     state.tasks.filter(t=>t.day===day && t.end>START_H*60 && t.start<END_H*60).sort((a,b)=>a.start-b.start).forEach(t=>col.appendChild(taskEl(t,compact)));
     const dk=ymd(dateOf(day));
     visEvents().filter(ev=>ev.date===dk && ev.start!=null && ev.end>START_H*60 && ev.start<END_H*60).forEach(ev=>col.appendChild(evEl(ev,compact)));
-    if(day===todayIdx) nowLine(col);
+    if(weekOff===0 && day===todayIdx) nowLine(col);
     return col;
   }
 
@@ -661,8 +666,11 @@
     } else {
       const cols="34px repeat(7,1fr)";
       const head=document.createElement("div"); head.className="whead"; head.style.gridTemplateColumns=cols;
-      head.innerHTML="<div></div>"+DAYS.map((d,i)=>`<div class="${i===todayIdx?"today":""}">${d}</div>`).join("");
-      board.appendChild(head);
+      head.innerHTML="<div></div>"+DAYS.map((d,i)=>`<div class="${weekOff===0&&i===todayIdx?"today":""}">${d}<br><small style="font-size:10px;opacity:.7">${dateOf(i).getDate()}</small></div>`).join("");
+      const wn=document.createElement("div"); wn.className="wnav";
+      wn.innerHTML=`<button type="button" data-w="0" class="${weekOff===0?"on":""}">이번 주</button><button type="button" data-w="1" class="${weekOff===1?"on":""}">다음 주 ›</button>`;
+      wn.querySelectorAll("button").forEach(b=>b.onclick=()=>setWeek(+b.dataset.w));
+      board.appendChild(wn); board.appendChild(head);
       const g=document.createElement("div"); g.className="grid"; g.style.gridTemplateColumns=cols;
       g.appendChild(hours); for(let i=0;i<7;i++) g.appendChild(buildCol(i,true)); board.appendChild(g);
     }
@@ -750,9 +758,9 @@
       $("repWrap").style.display="none"; $("repHint").textContent="📌 매주 반복되는 고정 일정이에요.";
       $("fTitle").textContent="고정 일정 수정"; $("title").value=task.title; $("memo").value=task.memo||"";
       fDays=new Set([task.day]); fColor=task.color; startSel.value=task.start; endSel.value=task.end; $("del").style.display="";
-      $("doneBtn").style.display=""; $("doneBtn").textContent=isDone(task)?"✓ 이번 주 완료됨 · 눌러서 취소":"○ 이번 주 완료로 표시";
+      $("doneBtn").style.display=weekOff?"none":""; $("doneBtn").textContent=isDone(task)?"✓ 이번 주 완료됨 · 눌러서 취소":"○ 이번 주 완료로 표시";
     } else {
-      $("repWrap").style.display=""; setRep("weekly");
+      $("repWrap").style.display=""; document.querySelector('#rep button[data-r="once"]').textContent=weekOff?"다음 주만":"이번 주만"; setRep("weekly");
       $("fTitle").textContent="일정 추가"; $("title").value=""; $("memo").value="";
       fDays=new Set([day!=null?day:selDay]);
       const s = start!=null ? start : Math.max(START_H*60, Math.min((new Date().getHours()+1)*60, (END_H-1)*60));
@@ -769,7 +777,7 @@
 
   let rep="weekly";
   function setRep(r){ rep=r; document.querySelectorAll("#rep button").forEach(b=>b.classList.toggle("on",b.dataset.r===r));
-    $("repHint").textContent = r==="weekly" ? "📌 매주 같은 요일·시간에 반복돼요." : "이번 주 날짜에만 들어가요. 월간 달력에는 안 보여요."; }
+    $("repHint").textContent = r==="weekly" ? "📌 매주 같은 요일·시간에 반복돼요." : (weekOff?"다음 주":"이번 주")+" 날짜에만 들어가요. 월간 달력에는 안 보여요."; }
   document.querySelectorAll("#rep button").forEach(b=>b.onclick=()=>setRep(b.dataset.r));
   $("save").onclick=()=>{ try{ $("form").onsubmit({preventDefault(){}}); }catch(x){ $("err").textContent="오류: "+x.message; } };
   $("form").onsubmit=e=>{
@@ -781,7 +789,7 @@
     const memo=$("memo").value.trim();
     if(!editing && rep==="once"){
       fDays.forEach(d=>state.events.push({id:uid(),title,date:ymd(dateOf(d)),start:s,end:en,color:fColor,memo,src:"week"}));
-      save(); closeForm(); render(); toast("이번 주에만 추가했어요"); return;
+      save(); closeForm(); render(); toast(weekOff?"다음 주에만 추가했어요":"이번 주에만 추가했어요"); return;
     }
     for(const d of fDays){ const o=overlaps(d,s,en,editing&&editing.id); if(o){ $("err").textContent=`${DAYS[d]}요일 ${fmt(o.start)}–${fmt(o.end)} "${o.title}"와 겹쳐요.`; return; } }
     if(editing){
@@ -1021,6 +1029,7 @@
     if(!onLockOrLogin){
       if(closeTopOverlay()){ history.pushState({naui:"guard"},""); return; }
       if(view!=="week"){ setView("week"); history.pushState({naui:"guard"},""); return; }
+      if(weekOff){ setWeek(0); history.pushState({naui:"guard"},""); return; }
     }
     const now=Date.now();
     if(now-lastBack<2000){ $("toast").classList.remove("show"); history.back(); return; }
@@ -1140,6 +1149,8 @@
     pProgress();
   }
   function pGo(k){ pClean(pDate); pDate=k; renderPlanner(true); }
+
+  function setWeek(n){ weekOff=n; updWeekLabel(); render(); }
 
   render();
   // scroll near current hour
