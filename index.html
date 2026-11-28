@@ -250,7 +250,7 @@
       <button id="vMavs">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.3</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.4</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -258,7 +258,7 @@
 <div class="scrim" id="scrim">
   <form class="sheet" id="form" autocomplete="off">
     <h2 id="fTitle">일정 추가</h2>
-    <div id="repWrap"><label>반복</label><div class="seg" id="rep" style="display:flex"><button type="button" data-r="weekly" class="on" style="flex:1">📌 매주 고정</button><button type="button" data-r="once" style="flex:1">이번 주만</button></div></div>
+    <div id="repWrap"><label>반복</label><div class="seg" id="rep" style="display:flex"><button type="button" data-r="once" class="on" style="flex:1">이번 주만</button><button type="button" data-r="weekly" style="flex:1">📌 매주 고정</button></div></div>
     <div class="hint" id="repHint" style="margin-top:6px"></div>
     <button type="button" class="btn ghost" id="doneBtn" style="width:100%;margin-bottom:4px"></button>
     <label for="title">할 일</label>
@@ -760,7 +760,7 @@
       fDays=new Set([task.day]); fColor=task.color; startSel.value=task.start; endSel.value=task.end; $("del").style.display="";
       $("doneBtn").style.display=weekOff?"none":""; $("doneBtn").textContent=isDone(task)?"✓ 이번 주 완료됨 · 눌러서 취소":"○ 이번 주 완료로 표시";
     } else {
-      $("repWrap").style.display=""; document.querySelector('#rep button[data-r="once"]').textContent=weekOff?"다음 주만":"이번 주만"; setRep("weekly");
+      $("repWrap").style.display=""; document.querySelector('#rep button[data-r="once"]').textContent=weekOff?"다음 주만":"이번 주만"; setRep("once");
       $("fTitle").textContent="일정 추가"; $("title").value=""; $("memo").value="";
       fDays=new Set([day!=null?day:selDay]);
       const s = start!=null ? start : Math.max(START_H*60, Math.min((new Date().getHours()+1)*60, (END_H-1)*60));
@@ -775,7 +775,7 @@
     return state.tasks.find(t=>t.day===day && t.id!==ignoreId && s<t.end && e>t.start);
   }
 
-  let rep="weekly";
+  let rep="once";
   function setRep(r){ rep=r; document.querySelectorAll("#rep button").forEach(b=>b.classList.toggle("on",b.dataset.r===r));
     $("repHint").textContent = r==="weekly" ? "📌 매주 같은 요일·시간에 반복돼요." : (weekOff?"다음 주":"이번 주")+" 날짜에만 들어가요. 월간 달력에는 안 보여요."; }
   document.querySelectorAll("#rep button").forEach(b=>b.onclick=()=>setRep(b.dataset.r));
