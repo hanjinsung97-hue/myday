@@ -195,7 +195,7 @@
   .xsub{display:flex;justify-content:space-between;padding:0 16px 14px;font-size:13px;color:var(--muted)}
   header .top{flex-wrap:wrap}
   header .seg{flex:1 1 100%;margin-top:10px}
-  header .seg button{flex:1;white-space:nowrap;padding:7px 4px}
+  header .seg button{flex:1;white-space:nowrap;padding:7px 2px;font-size:12.5px;letter-spacing:-.02em}
   .gear{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));border:0;background:none;font-size:22px;cursor:pointer;padding:4px;z-index:2}
   .sset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
   .shd{font-size:12px;color:var(--muted);margin-bottom:8px}
@@ -232,6 +232,29 @@
   .wnav{display:flex;gap:6px;padding:8px 8px 6px;border-bottom:1px solid var(--line)}
   .wnav button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;padding:6px 0;border-radius:8px;cursor:pointer}
   .wnav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  /* tax notes */
+  .tx{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .tx-head{display:flex;align-items:center;gap:8px;padding:14px 14px 10px}
+  .tx-head b{font-size:16px;flex:1}
+  .tx-search{margin:0 14px 10px;width:calc(100% - 28px)!important;font:inherit;font-size:15px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+  .tx-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer}
+  .tx-ic{flex:none;width:36px;height:44px;border-radius:5px;background:#d0453a;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+  .tx-n{flex:1;min-width:0}.tx-n b{display:block;font-size:14.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tx-n small{font-size:12px;color:var(--muted)}
+  .tx-del{flex:none;border:0;background:none;color:var(--muted);font-size:13px;padding:6px;cursor:pointer}
+  .tx-del.arm{color:#d0453a;font-weight:500}
+  .tx-empty{padding:26px 14px;text-align:center;color:var(--muted);font-size:14px;border-top:1px solid var(--line);line-height:1.6}
+  .tx-foot{padding:10px 14px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+  .pv{position:fixed;inset:0;z-index:70;background:#3a3a3a;display:none;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .pv.show{display:flex}
+  .pv-bar,.pv-tools{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg)}
+  .pv-tools{padding-top:0;border-bottom:1px solid var(--line)}
+  .pv-name{flex:1;min-width:0;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pv-pg{font-size:12px;color:var(--muted);min-width:44px;text-align:center}
+  .pv-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 0}
+  .pv-page{background:#fff;margin:0 auto 8px;box-shadow:0 1px 4px rgba(0,0,0,.35);position:relative}
+  .pv-page canvas{display:block;width:100%;height:100%}
+  .pv-page .pn{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;font-size:13px}
 </style>
 </head>
 <body>
@@ -247,10 +270,11 @@
       <button id="vMonth">월간</button>
       <button id="vPlan">플래너</button>
       <button id="vExp">고정지출</button>
+      <button id="vTax">세무사</button>
       <button id="vMavs">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.4</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.5</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -324,6 +348,18 @@
   </form>
 </div>
 <div class="toast" id="toast"></div>
+<div class="pv" id="pdfView">
+  <div class="pv-bar">
+    <button class="ib" id="pvClose" aria-label="닫기">✕</button>
+    <div class="pv-name" id="pvName"></div>
+    <span class="pv-pg" id="pvPg"></span>
+  </div>
+  <div class="pv-tools">
+    <button class="ib" id="pvOut" aria-label="축소">－</button><span id="pvZoom" class="pv-pg">100%</span><button class="ib" id="pvIn" aria-label="확대">＋</button>
+    <button class="ib" id="pvShare" style="margin-left:auto;font-size:13px">다른 앱으로 열기</button>
+  </div>
+  <div class="pv-body" id="pvBody"></div>
+</div>
 <div class="memo" id="penMemo">
   <div class="mbar" id="nListBar">
     <button class="ib" id="mClose" aria-label="닫기">✕</button>
@@ -648,8 +684,9 @@
   }
 
   function render(){
-    $("hdr").classList.toggle("month", view==="month"||view==="mavs"||view==="exp"||view==="plan");
-    $("fab").style.display = (view==="mavs"||view==="plan") ? "none" : "";
+    $("hdr").classList.toggle("month", view==="month"||view==="mavs"||view==="exp"||view==="plan"||view==="tax");
+    $("fab").style.display = (view==="mavs"||view==="plan"||view==="tax") ? "none" : "";
+    if(view==="tax"){ $("strip").innerHTML=""; renderTax(); return; }
     if(view==="plan"){ $("strip").innerHTML=""; renderPlanner(); return; }
     if(view==="exp"){ $("strip").innerHTML=""; renderExp(); return; }
     if(view==="month"){ $("strip").innerHTML=""; renderMonth(); return; }
@@ -677,7 +714,7 @@
   }
 
   function setView(v){
-    view=v; $("vWeek").classList.toggle("on",v==="week"); $("vMonth").classList.toggle("on",v==="month"); $("vMavs").classList.toggle("on",v==="mavs"); $("vExp").classList.toggle("on",v==="exp"); $("vPlan").classList.toggle("on",v==="plan");
+    view=v; $("vWeek").classList.toggle("on",v==="week"); $("vMonth").classList.toggle("on",v==="month"); $("vMavs").classList.toggle("on",v==="mavs"); $("vExp").classList.toggle("on",v==="exp"); $("vPlan").classList.toggle("on",v==="plan"); $("vTax").classList.toggle("on",v==="tax");
     document.documentElement.style.setProperty("--hour", v==="week" ? "44px" : "56px");
     render(); window.scrollTo({top:0});
   }
@@ -686,6 +723,7 @@
   $("vMavs").onclick=()=>setView("mavs");
   $("vExp").onclick=()=>setView("exp");
   $("vPlan").onclick=()=>setView("plan");
+  $("vTax").onclick=()=>setView("tax");
 
   // ---------- date event form ----------
   let eEditing=null, eColor=COLORS[1];
@@ -1018,6 +1056,7 @@
   let lastBack=0;
   try{ history.replaceState({naui:"base"},""); history.pushState({naui:"guard"},""); }catch(e){}
   function closeTopOverlay(){
+    if($("pdfView").classList.contains("show")){ closePdf(); return true; }
     const sheets=["xscrim","escrim","scrim","acctSheet","lockSheet"];
     for(const id of sheets){ const el=$(id); if(el && el.classList.contains("open")){ if(id==="scrim") closeForm(); else if(id==="escrim") closeEvent(); else if(id==="xscrim") closeExp(); else el.classList.remove("open"); return true; } }
     const lk=$("lock"); if(lk.classList.contains("show") && lockMode!=="unlock"){ hideLock(); return true; }
@@ -1151,6 +1190,140 @@
   function pGo(k){ pClean(pDate); pDate=k; renderPlanner(true); }
 
   function setWeek(n){ weekOff=n; updWeekLabel(); render(); }
+
+  // ---------- 세무사 노트 (PDF, 이 휴대폰에만 저장) ----------
+  let txDb=null, txList=[], txQ="";
+  function txOpenDb(){
+    if(txDb) return Promise.resolve(txDb);
+    return new Promise((res,rej)=>{ const r=indexedDB.open("naui-taxnotes",1);
+      r.onupgradeneeded=()=>{ r.result.createObjectStore("files",{keyPath:"id"}); };
+      r.onsuccess=()=>{ txDb=r.result; res(txDb); }; r.onerror=()=>rej(r.error); });
+  }
+  function txStore(mode){ return txDb.transaction("files",mode).objectStore("files"); }
+  const txReq=r=>new Promise((res,rej)=>{ r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+  async function txLoadList(){
+    await txOpenDb();
+    const all=await txReq(txStore("readonly").getAll());
+    txList=all.map(f=>({id:f.id,name:f.name,size:f.size,added:f.added})).sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
+  }
+  const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+"MB":Math.max(1,Math.round(n/1024))+"KB";
+  async function renderTax(){
+    const board=$("board"); board.className=""; $("below").innerHTML="";
+    if(!board.querySelector(".tx")){
+      board.innerHTML=`<div class="tx">
+        <div class="tx-head"><b>📚 세무사 노트</b><button class="btn primary" id="txAdd" style="flex:none;padding:9px 14px;font-size:14px">＋ PDF 추가</button>
+          <input type="file" id="txFile" accept="application/pdf,.pdf" multiple style="display:none"></div>
+        <input class="tx-search" id="txSearch" placeholder="파일 이름 검색">
+        <div id="txRows"></div><div class="tx-foot" id="txFoot"></div></div>`;
+      $("txAdd").onclick=()=>$("txFile").click();
+      $("txFile").onchange=()=>txAddFiles([...$("txFile").files]);
+      $("txSearch").oninput=()=>{ txQ=$("txSearch").value.trim().toLowerCase(); txDraw(); };
+    }
+    try{ await txLoadList(); }catch(e){ $("txRows").innerHTML=`<div class="tx-empty">저장공간을 열 수 없어요: ${esc(e.message||e)}</div>`; return; }
+    txDraw();
+  }
+  function txDraw(){
+    const R=$("txRows"); if(!R) return; R.innerHTML="";
+    const list=txList.filter(f=>!txQ||f.name.toLowerCase().includes(txQ));
+    if(!txList.length){ R.innerHTML='<div class="tx-empty">아직 파일이 없어요.<br><b>＋ PDF 추가</b>를 누르고 <b>세무사 노트</b> 폴더에서<br>파일들을 골라 주세요. (여러 개 한 번에 가능)</div>'; }
+    else if(!list.length){ R.innerHTML='<div class="tx-empty">검색 결과가 없어요.</div>'; }
+    list.forEach(f=>{
+      const last=+(localStorage.getItem("taxnote-page-"+f.id)||0);
+      const row=document.createElement("div"); row.className="tx-row";
+      row.innerHTML=`<div class="tx-ic">PDF</div><div class="tx-n"><b>${esc(f.name.replace(/\.pdf$/i,""))}</b><small>${fmtSize(f.size)} · ${nDate(f.added)} 추가${last>1?` · ${last}쪽까지 봄`:""}</small></div><button class="tx-del" type="button">삭제</button>`;
+      row.onclick=()=>openPdf(f.id);
+      const del=row.querySelector(".tx-del");
+      del.onclick=async e=>{ e.stopPropagation();
+        if(!del.classList.contains("arm")){ del.classList.add("arm"); del.textContent="한 번 더"; setTimeout(()=>{ del.classList.remove("arm"); del.textContent="삭제"; },2500); return; }
+        await txReq(txStore("readwrite").delete(f.id)); try{ localStorage.removeItem("taxnote-page-"+f.id); }catch(_){}
+        await txLoadList(); txDraw(); toast("삭제했어요"); };
+      R.appendChild(row);
+    });
+    const total=txList.reduce((a,f)=>a+f.size,0);
+    $("txFoot").textContent=txList.length?`파일 ${txList.length}개 · ${fmtSize(total)} · 이 휴대폰에만 저장돼요`:"파일은 이 휴대폰에만 저장되고, 구글 계정과 동기화되지 않아요.";
+  }
+  async function txAddFiles(files){
+    $("txFile").value=""; files=files.filter(f=>/\.pdf$/i.test(f.name)||f.type==="application/pdf");
+    if(!files.length){ toast("PDF 파일만 넣을 수 있어요"); return; }
+    try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
+    await txOpenDb(); let add=0, upd=0;
+    for(const f of files){
+      const ex=txList.find(x=>x.name===f.name);
+      const rec={id:ex?ex.id:uid(), name:f.name, size:f.size, added:Date.now(), data:f};
+      try{ await txReq(txStore("readwrite").put(rec)); ex?upd++:add++; await txLoadList(); }
+      catch(e){ toast("저장 실패: "+(e.message||e)); break; }
+    }
+    txDraw(); toast(upd?`${add}개 추가, ${upd}개 새 버전으로 바꿨어요`:`${add}개 추가했어요`,2200);
+  }
+  // ---- PDF 보기 ----
+  let pdfLib=null, pv={doc:null,id:null,zoom:1,obs:null,pages:[],file:null};
+  async function loadPdfLib(){
+    if(pdfLib) return pdfLib;
+    pdfLib=await import(new URL("pdf.min.js",location.href).href);
+    pdfLib.GlobalWorkerOptions.workerSrc=new URL("pdf.worker.min.js",location.href).href;
+    return pdfLib;
+  }
+  async function openPdf(id){
+    $("pdfView").classList.add("show"); $("pvBody").innerHTML='<div style="color:#ddd;text-align:center;padding:40px;font-size:14px">여는 중…</div>';
+    try{
+      await txOpenDb(); const rec=await txReq(txStore("readonly").get(id)); if(!rec) throw new Error("파일이 없어요");
+      $("pvName").textContent=rec.name.replace(/\.pdf$/i,""); pv.id=id; pv.file=rec;
+      const lib=await loadPdfLib();
+      const buf=await rec.data.arrayBuffer();
+      const CDN="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/";
+      pv.doc=await lib.getDocument({data:new Uint8Array(buf), cMapUrl:CDN+"cmaps/", cMapPacked:true, standardFontDataUrl:CDN+"standard_fonts/"}).promise; // 한글 글꼴이 안 들어간 PDF용
+      pv.zoom=+(localStorage.getItem("taxnote-zoom")||1);
+      await layoutPdf(+(localStorage.getItem("taxnote-page-"+id)||1));
+    }catch(e){ $("pvBody").innerHTML=`<div style="color:#fbb;text-align:center;padding:40px;font-size:14px">열 수 없어요: ${esc(e.message||e)}</div>`; }
+  }
+  async function layoutPdf(goPage){
+    const body=$("pvBody"); body.innerHTML=""; if(pv.obs) pv.obs.disconnect(); pv.pages=[];
+    const W=Math.min(body.clientWidth-12, 900)*pv.zoom;
+    const first=await pv.doc.getPage(1); const v1=first.getViewport({scale:1});
+    for(let i=1;i<=pv.doc.numPages;i++){
+      const d=document.createElement("div"); d.className="pv-page"; d.dataset.n=i;
+      d.style.width=W+"px"; d.style.height=(W*v1.height/v1.width)+"px";
+      d.innerHTML=`<div class="pn">${i}</div>`; body.appendChild(d); pv.pages.push(d);
+    }
+    $("pvZoom").textContent=Math.round(pv.zoom*100)+"%";
+    pv.obs=new IntersectionObserver(ents=>ents.forEach(en=>{ const d=en.target; if(en.isIntersecting) renderPage(d); else releasePage(d); }),{root:body,rootMargin:"1200px 0px"});
+    pv.pages.forEach(d=>pv.obs.observe(d));
+    if(goPage>1 && pv.pages[goPage-1]) body.scrollTop=pv.pages[goPage-1].offsetTop-8;
+    updPvPage();
+  }
+  async function renderPage(d){
+    if(d.dataset.r==="1"||d.dataset.r==="busy") return; d.dataset.r="busy";
+    try{
+      const page=await pv.doc.getPage(+d.dataset.n);
+      const v0=page.getViewport({scale:1}); const W=parseFloat(d.style.width);
+      d.style.height=(W*v0.height/v0.width)+"px";
+      const dpr=Math.min(window.devicePixelRatio||1,2.5);
+      const vp=page.getViewport({scale:W/v0.width*dpr});
+      const c=document.createElement("canvas"); c.width=Math.floor(vp.width); c.height=Math.floor(vp.height);
+      await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+      if(d.dataset.r!=="busy") return; d.innerHTML=""; d.appendChild(c); d.dataset.r="1";
+    }catch(e){ d.dataset.r=""; }
+  }
+  function releasePage(d){ if(d.dataset.r==="1"){ const c=d.querySelector("canvas"); if(c){ c.width=0; c.height=0; } d.innerHTML=`<div class="pn">${d.dataset.n}</div>`; } d.dataset.r=""; }
+  function updPvPage(){
+    const body=$("pvBody"); if(!pv.doc) return; const y=body.scrollTop+body.clientHeight/3; let n=1;
+    for(const d of pv.pages){ if(d.offsetTop<=y) n=+d.dataset.n; else break; }
+    $("pvPg").textContent=`${n} / ${pv.doc.numPages}`;
+    try{ localStorage.setItem("taxnote-page-"+pv.id,n); }catch(e){}
+    return n;
+  }
+  $("pvBody").addEventListener("scroll",()=>{ clearTimeout(pv.st); pv.st=setTimeout(updPvPage,120); });
+  const pvZoom=async z=>{ if(!pv.doc) return; const n=updPvPage(); pv.zoom=Math.max(.6,Math.min(3,z)); try{localStorage.setItem("taxnote-zoom",pv.zoom);}catch(e){} await layoutPdf(n); };
+  $("pvIn").onclick=()=>pvZoom(Math.round((pv.zoom+.25)*100)/100);
+  $("pvOut").onclick=()=>pvZoom(Math.round((pv.zoom-.25)*100)/100);
+  function closePdf(){ if(pv.obs) pv.obs.disconnect(); pv.pages.forEach(releasePage); $("pvBody").innerHTML=""; try{ pv.doc&&pv.doc.destroy(); }catch(e){} pv.doc=null; $("pdfView").classList.remove("show"); if(view==="tax") txDraw(); }
+  $("pvClose").onclick=closePdf;
+  $("pvShare").onclick=async()=>{
+    if(!pv.file) return;
+    const f=new File([pv.file.data], pv.file.name, {type:"application/pdf"});
+    try{ if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:pv.file.name}); return; } }catch(e){ if(e.name==="AbortError") return; }
+    const a=document.createElement("a"); a.href=URL.createObjectURL(f); a.download=pv.file.name; document.body.appendChild(a); a.click(); a.remove(); toast("파일을 내려받았어요");
+  };
 
   render();
   // scroll near current hour
