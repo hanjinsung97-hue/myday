@@ -255,6 +255,8 @@
   .pv-page{background:#fff;margin:0 auto 8px;box-shadow:0 1px 4px rgba(0,0,0,.35);position:relative}
   .pv-page canvas{display:block;width:100%;height:100%}
   .pv-page .pn{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;font-size:13px}
+  .tx-mv{flex:none;min-width:38px;height:34px;font-size:13px}
+  .tx-mv:disabled{opacity:.3}
 </style>
 </head>
 <body>
@@ -274,7 +276,7 @@
       <button id="vMavs">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.5</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.6</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -1192,7 +1194,9 @@
   function setWeek(n){ weekOff=n; updWeekLabel(); render(); }
 
   // ---------- 세무사 노트 (PDF, 이 휴대폰에만 저장) ----------
-  let txDb=null, txList=[], txQ="";
+  let txDb=null, txList=[], txQ="", txEdit=false;
+  function txOrder(){ try{ return JSON.parse(localStorage.getItem("taxnote-order"))||[]; }catch(e){ return []; } }
+  function txSaveOrder(){ try{ localStorage.setItem("taxnote-order", JSON.stringify(txList.map(f=>f.id))); }catch(e){} }
   function txOpenDb(){
     if(txDb) return Promise.resolve(txDb);
     return new Promise((res,rej)=>{ const r=indexedDB.open("naui-taxnotes",1);
@@ -1204,26 +1208,44 @@
   async function txLoadList(){
     await txOpenDb();
     const all=await txReq(txStore("readonly").getAll());
-    txList=all.map(f=>({id:f.id,name:f.name,size:f.size,added:f.added})).sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
+    const ord=txOrder(); const pos=id=>{ const i=ord.indexOf(id); return i<0?1e9:i; };
+    txList=all.map(f=>({id:f.id,name:f.name,size:f.size,added:f.added})).sort((a,b)=>pos(a.id)-pos(b.id)||a.name.localeCompare(b.name,"ko",{numeric:true}));
   }
   const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+"MB":Math.max(1,Math.round(n/1024))+"KB";
   async function renderTax(){
     const board=$("board"); board.className=""; $("below").innerHTML="";
     if(!board.querySelector(".tx")){
       board.innerHTML=`<div class="tx">
-        <div class="tx-head"><b>📚 세무사 노트</b><button class="btn primary" id="txAdd" style="flex:none;padding:9px 14px;font-size:14px">＋ PDF 추가</button>
+        <div class="tx-head"><b>📚 세무사 노트</b><button class="btn ghost" id="txEditBtn" style="flex:none;padding:9px 10px;font-size:13px">순서 편집</button><button class="btn primary" id="txAdd" style="flex:none;padding:9px 12px;font-size:14px">＋ PDF</button>
           <input type="file" id="txFile" accept="application/pdf,.pdf" multiple style="display:none"></div>
         <input class="tx-search" id="txSearch" placeholder="파일 이름 검색">
         <div id="txRows"></div><div class="tx-foot" id="txFoot"></div></div>`;
       $("txAdd").onclick=()=>$("txFile").click();
       $("txFile").onchange=()=>txAddFiles([...$("txFile").files]);
       $("txSearch").oninput=()=>{ txQ=$("txSearch").value.trim().toLowerCase(); txDraw(); };
+      $("txEditBtn").onclick=()=>{ txEdit=!txEdit; if(txEdit){ txQ=""; $("txSearch").value=""; } txDraw(); };
     }
     try{ await txLoadList(); }catch(e){ $("txRows").innerHTML=`<div class="tx-empty">저장공간을 열 수 없어요: ${esc(e.message||e)}</div>`; return; }
     txDraw();
   }
   function txDraw(){
     const R=$("txRows"); if(!R) return; R.innerHTML="";
+    $("txEditBtn").textContent=txEdit?"완료":"순서 편집"; $("txEditBtn").className="btn "+(txEdit?"primary":"ghost");
+    $("txAdd").style.display=txEdit?"none":""; $("txSearch").style.display=txEdit?"none":"";
+    if(txEdit && txList.length){
+      const top=document.createElement("div"); top.className="tx-row"; top.style.cssText="cursor:default;justify-content:space-between;font-size:13px;color:var(--muted)";
+      top.innerHTML='<span>▲▼로 순서를 바꿔요</span><button class="tx-del" type="button" style="color:var(--accent)">이름순 정렬</button>';
+      top.querySelector("button").onclick=()=>{ txList.sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true})); txSaveOrder(); txDraw(); toast("이름순으로 정렬했어요"); };
+      R.appendChild(top);
+      txList.forEach((f,i)=>{
+        const row=document.createElement("div"); row.className="tx-row"; row.style.cursor="default";
+        row.innerHTML=`<div class="tx-ic">PDF</div><div class="tx-n"><b>${esc(f.name.replace(/\.pdf$/i,""))}</b></div>
+          <button class="ib tx-mv" data-d="-1" type="button" ${i===0?"disabled":""}>▲</button><button class="ib tx-mv" data-d="1" type="button" ${i===txList.length-1?"disabled":""}>▼</button>`;
+        row.querySelectorAll(".tx-mv").forEach(b=>b.onclick=()=>{ const j=i+(+b.dataset.d); [txList[i],txList[j]]=[txList[j],txList[i]]; txSaveOrder(); txDraw(); });
+        R.appendChild(row);
+      });
+      $("txFoot").textContent="순서는 이 휴대폰에 저장돼요"; return;
+    }
     const list=txList.filter(f=>!txQ||f.name.toLowerCase().includes(txQ));
     if(!txList.length){ R.innerHTML='<div class="tx-empty">아직 파일이 없어요.<br><b>＋ PDF 추가</b>를 누르고 <b>세무사 노트</b> 폴더에서<br>파일들을 골라 주세요. (여러 개 한 번에 가능)</div>'; }
     else if(!list.length){ R.innerHTML='<div class="tx-empty">검색 결과가 없어요.</div>'; }
