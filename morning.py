@@ -89,12 +89,27 @@ def main():
     firebase_admin.initialize_app(credentials.Certificate(json.loads(raw)))
     db = firestore.client()
 
+    force = os.environ.get("FORCE", "") == "1"  # 직접 실행(Run workflow)은 항상 보냄
+    today = datetime.now(KST).strftime("%Y-%m-%d")
+
+    @firestore.transactional
+    def claim(tx, ref):
+        """오늘 아직 안 보냈으면 '보냄'으로 표시하고 True. 이미 보냈으면 False (중복 방지)"""
+        snap = ref.get(transaction=tx)
+        if (snap.to_dict() or {}).get("lastSent") == today:
+            return False
+        tx.update(ref, {"lastSent": today})
+        return True
+
     sent = 0
     for user in db.collection("users").list_documents():
         push_ref = user.collection("data").document("push")
         push = push_ref.get().to_dict() or {}
         tokens = push.get("tokens") or []
         if not push.get("enabled") or not tokens:
+            continue
+        if not force and not claim(db.transaction(), push_ref):
+            print("오늘은 이미 보냈어요 → 건너뜀")
             continue
         tt = user.collection("data").document("timetable").get().to_dict() or {}
         title, body = compose(tt)
