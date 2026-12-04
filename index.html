@@ -272,11 +272,11 @@
       <button id="vMonth">월간</button>
       <button id="vPlan">플래너</button>
       <button id="vExp">고정지출</button>
-      <button id="vTax">세무사</button>
-      <button id="vMavs">댈러스</button>
+      <button id="vTax" class="own" style="display:none">세무사</button>
+      <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.6</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.7</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -390,7 +390,7 @@
   <div class="sheet">
     <h2>설정</h2>
     <div class="sset">
-      <div class="shd">일정 표시</div>
+      <div class="shd">일정 표시</div><!--own-nba-->
       <div class="srow"><div><b>🏀 NBA 경기 일정</b><small>주간·월간에 매버릭스 경기 표시</small></div><button type="button" class="tgl" id="nbaBtn" role="switch"><i></i></button></div>
     </div>
     <div class="sset">
@@ -467,7 +467,15 @@
   // 예전에 주간에서 "이번 주만"으로 넣은 일정 표시 (F6, 한 번만 바뀜)
   var OLD_WEEK_IDS=["mwu5gishh7eff","mwu5hn2h08q0r","mwu5i4sl6m8gt","mwu5iqonjw58y","mwu5jbnda58h2","mwu5k4tvgt0jf","mwu5ks0b4hgqb"];
   function migrateWeekSrc(){ let n=0; (state.events||[]).forEach(ev=>{ if(!ev.src && OLD_WEEK_IDS.includes(ev.id)){ ev.src="week"; n++; } }); return n; }
-  const visEvents = () => state.hideNba ? state.events.filter(ev=>!isNba(ev)) : state.events;
+  // 주인(ownerEmail)만 NBA 일정·세무사·댈러스 탭을 써요
+  var isOwner=(()=>{ try{ return localStorage.getItem("naui-owner")==="1"; }catch(e){ return false; } })();
+  function applyOwner(v){
+    isOwner=!!v; try{ localStorage.setItem("naui-owner",isOwner?"1":"0"); }catch(e){}
+    document.querySelectorAll("header .seg .own").forEach(b=>b.style.display=isOwner?"":"none");
+    const ns=document.getElementById("nbaBtn"); if(ns){ const box=ns.closest(".sset"); if(box) box.style.display=isOwner?"":"none"; }
+    if(!isOwner && (view==="tax"||view==="mavs")) setView("week"); else render();
+  }
+  const visEvents = () => (state.hideNba||!isOwner) ? state.events.filter(ev=>!isNba(ev)) : state.events;
   const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const isDone = t => t.doneWeek === weekKey;
   const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -1024,7 +1032,8 @@
     onLogin:null, onLogout:null
   };
   $("gLogin").onclick=()=>{ window.appUI.onLogin && window.appUI.onLogin(); };
-  $("localMode").onclick=()=>{ try{localStorage.setItem("naui-local-mode","1");}catch(e){} window.appUI.hideLogin(); window.appUI.setAccount("로그인 안 함 · 이 기기에만 저장돼요"); setSync("이 기기에 저장"); $("logoutBtn").textContent="구글 계정으로 로그인"; };
+  window.appUI.setOwner=applyOwner;
+  $("localMode").onclick=()=>{ try{localStorage.setItem("naui-local-mode","1");}catch(e){} applyOwner(false); window.appUI.hideLogin(); window.appUI.setAccount("로그인 안 함 · 이 기기에만 저장돼요"); setSync("이 기기에 저장"); $("logoutBtn").textContent="구글 계정으로 로그인"; };
   $("setBtn").onclick=()=>{ updNbaBtn(); updateLockBtn(); refreshPush(); $("acctSheet").classList.add("open"); };
   $("lockTgl").onclick=()=>{ $("acctSheet").classList.remove("open"); showLock(state.pin?"verifyOff":"set1"); };
   $("lkChange2").onclick=()=>{ $("acctSheet").classList.remove("open"); showLock("verifyChange"); };
@@ -1347,6 +1356,7 @@
     const a=document.createElement("a"); a.href=URL.createObjectURL(f); a.download=pv.file.name; document.body.appendChild(a); a.click(); a.remove(); toast("파일을 내려받았어요");
   };
 
+  document.querySelectorAll("header .seg .own").forEach(b=>b.style.display=isOwner?"":"none");
   render();
   // scroll near current hour
   setTimeout(()=>{ const h=new Date().getHours(); if(h>START_H+1) window.scrollTo({top:(h-START_H-1)*44, behavior:"instant"}); },50);
@@ -1358,12 +1368,12 @@
   const ui = window.appUI;
   const local = (()=>{ try{ return localStorage.getItem("naui-local-mode")==="1"; }catch(e){ return false; } })();
   if(local){ ui.hideLogin(); ui.setAccount("로그인 안 함 · 이 기기에만 저장돼요"); document.getElementById("logoutBtn").textContent="구글 계정으로 로그인"; }
-  let fb=null;
+  let fb=null, cfgOwner=null;
   try{
-    if(window.__mockFirebase){ fb=window.__mockFirebase; }
+    if(window.__mockFirebase){ fb=window.__mockFirebase; cfgOwner=window.__mockOwner||null; }
     else{
       const V="10.14.1", B="https://www.gstatic.com/firebasejs/"+V+"/";
-      const cfgMod=await import("./firebase-config.js"); const cfg=cfgMod.firebaseConfig;
+      const cfgMod=await import("./firebase-config.js"); const cfg=cfgMod.firebaseConfig; cfgOwner=cfgMod.ownerEmail;
       if(!cfg || !cfg.apiKey || cfg.apiKey.startsWith("여기에")) throw new Error("config");
       const [app, auth, fs] = await Promise.all([import(B+"firebase-app.js"), import(B+"firebase-auth.js"), import(B+"firebase-firestore.js")]);
       const a=app.initializeApp(cfg), au=auth.getAuth(a), db=fs.getFirestore(a);
@@ -1408,6 +1418,8 @@
       if(user){
         try{ localStorage.removeItem("naui-local-mode"); }catch(e){}
         ui.hideLogin(); ui.setAccount((user.email||user.displayName||"구글 계정")+" 로 로그인됨 · 자동 저장·동기화");
+        { const owners=[].concat(cfgOwner||[]).map(x=>String(x).trim().toLowerCase()).filter(x=>x&&!x.startsWith("여기에"));
+          window.appUI.setOwner && window.appUI.setOwner(!owners.length || owners.includes(String(user.email||"").toLowerCase())); }
         if(!connected){ connected=true; window.appConnect && window.appConnect(fb.docApi(user.uid), user.uid); }
         if(fb.push){ window.appPush=fb.push(user.uid); ui.pushReady && ui.pushReady(); }
       } else if(local){ ui.hideLogin(); ui.setAccount("로그인 안 함 · 이 기기에만 저장돼요"); document.getElementById("logoutBtn").textContent="구글 계정으로 로그인"; }
