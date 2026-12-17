@@ -114,6 +114,7 @@ def main():
         tt = user.collection("data").document("timetable").get().to_dict() or {}
         title, body = compose(tt)
         dead = []
+        ok = 0
         for tok in tokens:
             msg = messaging.Message(token=tok, webpush=messaging.WebpushConfig(
                 headers={"Urgency": "high", "TTL": "43200"},
@@ -121,13 +122,16 @@ def main():
             try:
                 messaging.send(msg)
                 sent += 1
+                ok += 1
             except (messaging.UnregisteredError, messaging.SenderIdMismatchError):
                 dead.append(tok)
             except Exception as ex:  # 다른 오류는 기록만
                 print("보내기 실패:", type(ex).__name__, ex)
         if dead:
             push_ref.update({"tokens": firestore.ArrayRemove(dead)})
-            print(f"만료된 기기 {len(dead)}개 정리")
+            print(f"만료된 기기 {len(dead)}개 정리 → 앱을 한 번 열면 새로 등록돼요")
+        if ok == 0 and not force:
+            push_ref.update({"lastSent": None})  # 못 보냈으면 예비 실행이 다시 시도하게
         print(title)
         print(body)
     print(f"보낸 알림: {sent}개")
