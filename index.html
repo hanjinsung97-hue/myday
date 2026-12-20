@@ -262,6 +262,12 @@
   .htag{font-size:10.5px;border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:1px 4px;margin-right:5px;vertical-align:1px}
   .pl-row.hid .txt,.pl-row.hid .cat{opacity:.55}
   .pl-row.ghost .hb{visibility:hidden}
+  .hrow{display:inline-flex!important;align-items:center;gap:6px;margin:12px 0 0!important;font-size:13px!important;color:var(--muted)!important;cursor:pointer}
+  .hrow input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+  .sec,.hrow,.pl-row .hb,.htag{display:none!important}
+  body.secret .sec{display:block!important}
+  body.secret .hrow,body.secret .pl-row .hb{display:inline-flex!important}
+  body.secret .htag{display:inline!important}
 </style>
 </head>
 <body>
@@ -304,7 +310,7 @@
     <div class="colors" id="colors"></div>
     <label for="memo">메모</label>
     <textarea id="memo" placeholder="선택 사항" maxlength="300"></textarea>
-    <label class="ddrow" for="fhide"><input type="checkbox" id="fhide"> <span><b>숨김 항목</b><br><small>설정에서 '숨기기'를 켜면 안 보여요</small></span></label>
+    <label class="hrow" for="fhide"><input type="checkbox" id="fhide">숨김</label>
     <div class="err" id="err" style="margin-top:12px"></div>
     <div class="actions">
       <button type="button" class="btn danger" id="del">삭제</button>
@@ -322,7 +328,7 @@
     </div>
     <label for="xamt">금액 (원)</label>
     <input type="text" id="xamt" inputmode="numeric" placeholder="0" autocomplete="off">
-    <label class="ddrow" for="xhide"><input type="checkbox" id="xhide"> <span><b>숨김 항목</b><br><small>설정에서 '숨기기'를 켜면 안 보여요</small></span></label>
+    <label class="hrow" for="xhide"><input type="checkbox" id="xhide">숨김</label>
     <div class="err" id="xerr" style="margin-top:12px"></div>
     <div class="actions">
       <button type="button" class="btn danger" id="xdel">삭제</button>
@@ -346,7 +352,7 @@
     <div class="colors" id="ecolors"></div>
     <label for="ememo">메모</label>
     <textarea id="ememo" placeholder="선택 사항" maxlength="300"></textarea>
-    <label class="ddrow" for="ehide"><input type="checkbox" id="ehide"> <span><b>숨김 항목</b><br><small>설정에서 '숨기기'를 켜면 안 보여요</small></span></label>
+    <label class="hrow" for="ehide"><input type="checkbox" id="ehide">숨김</label>
     <label class="ddrow" for="edday"><input type="checkbox" id="edday"> <span><b>D-day로 표시</b><br><small>월간 화면 위에 남은 날짜를 보여줘요</small></span></label>
     <label class="ddrow" for="emonth"><input type="checkbox" id="emonth" checked> <span><b>월간 달력에 표시</b><br><small>끄면 주간 시간표에만 보여요</small></span></label>
     <div class="err" id="eerr" style="margin-top:12px"></div>
@@ -397,9 +403,8 @@
 <div class="scrim" id="acctSheet">
   <div class="sheet">
     <h2>설정</h2>
-    <div class="sset">
-      <div class="shd">일정 표시</div><!--own-nba-->
-      <div class="srow"><div><b>숨기기</b><small id="hideDesc">켜면 숨김 표시한 항목이 안 보여요</small></div><button type="button" class="tgl" id="nbaBtn" role="switch"><i></i></button></div>
+    <div class="sset sec" id="hideRow">
+      <div class="srow"><div><b style="font-size:14px">숨기기</b></div><button type="button" class="tgl" id="nbaBtn" role="switch"><i></i></button></div>
     </div>
     <div class="sset">
       <div class="shd">앱 잠금</div>
@@ -1052,7 +1057,15 @@
   $("gLogin").onclick=()=>{ window.appUI.onLogin && window.appUI.onLogin(); };
   window.appUI.setOwner=applyOwner;
   $("localMode").onclick=()=>{ try{localStorage.setItem("naui-local-mode","1");}catch(e){} applyOwner(false); window.appUI.hideLogin(); window.appUI.setAccount("로그인 안 함 · 이 기기에만 저장돼요"); setSync("이 기기에 저장"); $("logoutBtn").textContent="구글 계정으로 로그인"; };
-  $("setBtn").onclick=()=>{ updNbaBtn(); updateLockBtn(); refreshPush(); $("acctSheet").classList.add("open"); };
+  // ⚙️ 한 번: 일반 설정 · 빠르게 두 번: 숨기기 스위치와 숨김 표시 칸이 보임 (앱을 닫으면 다시 감춰짐)
+  let setTapAt=0, setTapTimer=null;
+  function openSettings(){ updNbaBtn(); updateLockBtn(); refreshPush(); $("acctSheet").classList.add("open"); }
+  $("setBtn").onclick=()=>{
+    const now=Date.now();
+    if(now-setTapAt<400){ clearTimeout(setTapTimer); setTapAt=0; document.body.classList.add("secret"); openSettings(); return; }
+    setTapAt=now; clearTimeout(setTapTimer);
+    setTapTimer=setTimeout(()=>{ document.body.classList.remove("secret"); openSettings(); },400);
+  };
   $("lockTgl").onclick=()=>{ $("acctSheet").classList.remove("open"); showLock(state.pin?"verifyOff":"set1"); };
   $("lkChange2").onclick=()=>{ $("acctSheet").classList.remove("open"); showLock("verifyChange"); };
   $("acctClose").onclick=()=>$("acctSheet").classList.remove("open");
