@@ -17,12 +17,14 @@ def items_for(day, tt):
     hide_nba = bool(tt.get("hideNba"))
     out = []
     for t in tt.get("tasks") or []:
+        if hide_nba and t.get("hidden"):
+            continue
         if t.get("day") == wd:
             out.append((t.get("start") or 0, f"{hm(t['start'])} {t.get('title', '')}" if t.get("start") is not None else t.get("title", "")))
     for e in tt.get("events") or []:
         if e.get("date") != key:
             continue
-        if hide_nba and str(e.get("id", "")).startswith("mavs"):
+        if hide_nba and (str(e.get("id", "")).startswith("mavs") or e.get("hidden")):
             continue
         s = e.get("start")
         out.append((-1 if s is None else s, (f"{hm(s)} " if s is not None else "하루 종일 ") + e.get("title", "")))
@@ -33,7 +35,7 @@ def items_for(day, tt):
 def dday_lines(today, tt):
     out = []
     for e in tt.get("events") or []:
-        if not e.get("dday"):
+        if not e.get("dday") or (tt.get("hideNba") and e.get("hidden")):
             continue
         try:
             n = (datetime.strptime(e["date"], "%Y-%m-%d").date() - today).days

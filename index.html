@@ -257,6 +257,11 @@
   .pv-page .pn{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;font-size:13px}
   .tx-mv{flex:none;min-width:38px;height:34px;font-size:13px}
   .tx-mv:disabled{opacity:.3}
+  .pl-row .hb{flex:none;border:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:10.5px;padding:2px 4px;border-radius:5px;cursor:pointer;opacity:.45}
+  .pl-row.hid .hb{opacity:1;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .htag{font-size:10.5px;border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:1px 4px;margin-right:5px;vertical-align:1px}
+  .pl-row.hid .txt,.pl-row.hid .cat{opacity:.55}
+  .pl-row.ghost .hb{visibility:hidden}
 </style>
 </head>
 <body>
@@ -276,7 +281,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.8</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.9</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -299,6 +304,7 @@
     <div class="colors" id="colors"></div>
     <label for="memo">메모</label>
     <textarea id="memo" placeholder="선택 사항" maxlength="300"></textarea>
+    <label class="ddrow" for="fhide"><input type="checkbox" id="fhide"> <span><b>숨김 항목</b><br><small>설정에서 '숨기기'를 켜면 안 보여요</small></span></label>
     <div class="err" id="err" style="margin-top:12px"></div>
     <div class="actions">
       <button type="button" class="btn danger" id="del">삭제</button>
@@ -316,6 +322,7 @@
     </div>
     <label for="xamt">금액 (원)</label>
     <input type="text" id="xamt" inputmode="numeric" placeholder="0" autocomplete="off">
+    <label class="ddrow" for="xhide"><input type="checkbox" id="xhide"> <span><b>숨김 항목</b><br><small>설정에서 '숨기기'를 켜면 안 보여요</small></span></label>
     <div class="err" id="xerr" style="margin-top:12px"></div>
     <div class="actions">
       <button type="button" class="btn danger" id="xdel">삭제</button>
@@ -339,6 +346,7 @@
     <div class="colors" id="ecolors"></div>
     <label for="ememo">메모</label>
     <textarea id="ememo" placeholder="선택 사항" maxlength="300"></textarea>
+    <label class="ddrow" for="ehide"><input type="checkbox" id="ehide"> <span><b>숨김 항목</b><br><small>설정에서 '숨기기'를 켜면 안 보여요</small></span></label>
     <label class="ddrow" for="edday"><input type="checkbox" id="edday"> <span><b>D-day로 표시</b><br><small>월간 화면 위에 남은 날짜를 보여줘요</small></span></label>
     <label class="ddrow" for="emonth"><input type="checkbox" id="emonth" checked> <span><b>월간 달력에 표시</b><br><small>끄면 주간 시간표에만 보여요</small></span></label>
     <div class="err" id="eerr" style="margin-top:12px"></div>
@@ -391,7 +399,7 @@
     <h2>설정</h2>
     <div class="sset">
       <div class="shd">일정 표시</div><!--own-nba-->
-      <div class="srow"><div><b>🏀 NBA 경기 일정</b><small>주간·월간에 매버릭스 경기 표시</small></div><button type="button" class="tgl" id="nbaBtn" role="switch"><i></i></button></div>
+      <div class="srow"><div><b>숨기기</b><small id="hideDesc">켜면 숨김 표시한 항목이 안 보여요</small></div><button type="button" class="tgl" id="nbaBtn" role="switch"><i></i></button></div>
     </div>
     <div class="sset">
       <div class="shd">앱 잠금</div>
@@ -471,11 +479,20 @@
   var isOwner=(()=>{ try{ return localStorage.getItem("naui-owner")==="1"; }catch(e){ return false; } })();
   function applyOwner(v){
     isOwner=!!v; try{ localStorage.setItem("naui-owner",isOwner?"1":"0"); }catch(e){}
-    document.querySelectorAll("header .seg .own").forEach(b=>b.style.display=isOwner?"":"none");
-    const ns=document.getElementById("nbaBtn"); if(ns){ const box=ns.closest(".sset"); if(box) box.style.display=isOwner?"":"none"; }
+    updOwnTabs();
+    const hd=document.getElementById("hideDesc"); if(hd) hd.textContent=isOwner?"켜면 NBA 경기·댈러스 탭과 숨김 표시한 항목이 안 보여요":"켜면 숨김 표시한 항목이 안 보여요";
     if(!isOwner && (view==="tax"||view==="mavs")) setView("week"); else render();
   }
-  const visEvents = () => (state.hideNba||!isOwner) ? state.events.filter(ev=>!isNba(ev)) : state.events;
+  // 세무사 탭: 주인만 · 댈러스 탭: 주인 + NBA 일정 켜짐일 때만
+  function updOwnTabs(){
+    const t=document.getElementById("vTax"), m=document.getElementById("vMavs");
+    if(t) t.style.display=isOwner?"":"none";
+    if(m) m.style.display=(isOwner&&!state.hideNba)?"":"none";
+  }
+  // 숨기기(state.hideNba)를 켜면 NBA 경기와 '숨김' 표시한 항목을 감춰요
+  const hideOn = () => !!state.hideNba;
+  const visEvents = () => state.events.filter(ev=>!((hideOn()||!isOwner)&&isNba(ev)) && !(hideOn()&&ev.hidden));
+  const visTasks = () => hideOn() ? state.tasks.filter(t=>!t.hidden) : state.tasks;
   const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const isDone = t => t.doneWeek === weekKey;
   const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -532,7 +549,7 @@
 
   // ---------- render ----------
   function renderDays(){
-    const list = view==="day" ? state.tasks.filter(t=>t.day===selDay) : state.tasks;
+    const list = view==="day" ? visTasks().filter(t=>t.day===selDay) : visTasks();
     const done = list.filter(isDone).length;
     $("prog").textContent = list.length ? `${weekOff?"다음 주":"이번 주"} ${done}/${list.length} 완료` : "";
   }
@@ -569,7 +586,7 @@
       s.onclick=e=>{ const half = e.offsetY > s.clientHeight/2 ? 30 : 0; openForm(null, day, h*60+half); };
       col.appendChild(s);
     }
-    state.tasks.filter(t=>t.day===day && t.end>START_H*60 && t.start<END_H*60).sort((a,b)=>a.start-b.start).forEach(t=>col.appendChild(taskEl(t,compact)));
+    visTasks().filter(t=>t.day===day && t.end>START_H*60 && t.start<END_H*60).sort((a,b)=>a.start-b.start).forEach(t=>col.appendChild(taskEl(t,compact)));
     const dk=ymd(dateOf(day));
     visEvents().filter(ev=>ev.date===dk && ev.start!=null && ev.end>START_H*60 && ev.start<END_H*60).forEach(ev=>col.appendChild(evEl(ev,compact)));
     if(weekOff===0 && day===todayIdx) nowLine(col);
@@ -752,10 +769,10 @@
     eEditing=ev||null; $("eerr").textContent="";
     if(ev){
       $("eTitle").textContent="일정 수정"; $("etitle").value=ev.title; $("edate").value=ev.date; $("ememo").value=ev.memo||"";
-      es.value=ev.start==null?"":ev.start; ee.value=ev.end==null?600:ev.end; eColor=ev.color; $("edel").style.display=""; $("edday").checked=!!ev.dday; $("emonth").checked=ev.src!=="week";
+      es.value=ev.start==null?"":ev.start; ee.value=ev.end==null?600:ev.end; eColor=ev.color; $("edel").style.display=""; $("edday").checked=!!ev.dday; $("emonth").checked=ev.src!=="week"; $("ehide").checked=!!ev.hidden;
     } else {
       $("eTitle").textContent="일정 추가"; $("etitle").value=""; $("ememo").value=""; $("edate").value=dateKey||selDate;
-      es.value=""; ee.value=600; eColor=COLORS[1]; $("edel").style.display="none"; $("edday").checked=false; $("emonth").checked=true;
+      es.value=""; ee.value=600; eColor=COLORS[1]; $("edel").style.display="none"; $("edday").checked=false; $("emonth").checked=true; $("ehide").checked=false;
     }
     syncEnd(); drawEColors(); $("escrim").classList.add("open");
     if(!ev) setTimeout(()=>$("etitle").focus(),50);
@@ -769,7 +786,7 @@
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ $("eerr").textContent="날짜를 골라 주세요."; return; }
     const allDay=es.value==="", s=allDay?null:+es.value, en=allDay?null:+ee.value;
     if(!allDay && en<=s){ $("eerr").textContent="종료 시간이 시작보다 늦어야 해요."; return; }
-    const data={title,date,start:s,end:en,color:eColor,memo:$("ememo").value.trim(),dday:$("edday").checked,src:$("emonth").checked?"month":"week"};
+    const data={title,date,start:s,end:en,color:eColor,memo:$("ememo").value.trim(),dday:$("edday").checked,src:$("emonth").checked?"month":"week",hidden:$("ehide").checked};
     if(eEditing) Object.assign(eEditing,data); else state.events.push(Object.assign({id:uid()},data));
     selDate=date; const d=new Date(date+"T00:00"); if(view==="month") mCursor=new Date(d.getFullYear(),d.getMonth(),1);
     save(); closeEvent(); render(); toast("저장했어요");
@@ -805,14 +822,14 @@
     if(task){
       $("repWrap").style.display="none"; $("repHint").textContent="📌 매주 반복되는 고정 일정이에요.";
       $("fTitle").textContent="고정 일정 수정"; $("title").value=task.title; $("memo").value=task.memo||"";
-      fDays=new Set([task.day]); fColor=task.color; startSel.value=task.start; endSel.value=task.end; $("del").style.display="";
+      fDays=new Set([task.day]); fColor=task.color; startSel.value=task.start; endSel.value=task.end; $("del").style.display=""; $("fhide").checked=!!task.hidden;
       $("doneBtn").style.display=weekOff?"none":""; $("doneBtn").textContent=isDone(task)?"✓ 이번 주 완료됨 · 눌러서 취소":"○ 이번 주 완료로 표시";
     } else {
       $("repWrap").style.display=""; document.querySelector('#rep button[data-r="once"]').textContent=weekOff?"다음 주만":"이번 주만"; setRep("once");
       $("fTitle").textContent="일정 추가"; $("title").value=""; $("memo").value="";
       fDays=new Set([day!=null?day:selDay]);
       const s = start!=null ? start : Math.max(START_H*60, Math.min((new Date().getHours()+1)*60, (END_H-1)*60));
-      startSel.value=s; endSel.value=Math.min(s+60, END_H*60); $("del").style.display="none"; $("doneBtn").style.display="none";
+      startSel.value=s; endSel.value=Math.min(s+60, END_H*60); $("del").style.display="none"; $("fhide").checked=false; $("doneBtn").style.display="none";
     }
     drawPickers(); $("scrim").classList.add("open");
     if(!task) setTimeout(()=>$("title").focus(),50);
@@ -820,7 +837,7 @@
   function closeForm(){ $("scrim").classList.remove("open"); editing=null; }
 
   function overlaps(day, s, e, ignoreId){
-    return state.tasks.find(t=>t.day===day && t.id!==ignoreId && s<t.end && e>t.start);
+    return visTasks().find(t=>t.day===day && t.id!==ignoreId && s<t.end && e>t.start);
   }
 
   let rep="once";
@@ -836,14 +853,14 @@
     if(en<=s){ $("err").textContent="종료 시간이 시작보다 늦어야 해요."; return; }
     const memo=$("memo").value.trim();
     if(!editing && rep==="once"){
-      fDays.forEach(d=>state.events.push({id:uid(),title,date:ymd(dateOf(d)),start:s,end:en,color:fColor,memo,src:"week"}));
+      fDays.forEach(d=>state.events.push({id:uid(),title,date:ymd(dateOf(d)),start:s,end:en,color:fColor,memo,src:"week",hidden:$("fhide").checked}));
       save(); closeForm(); render(); toast(weekOff?"다음 주에만 추가했어요":"이번 주에만 추가했어요"); return;
     }
     for(const d of fDays){ const o=overlaps(d,s,en,editing&&editing.id); if(o){ $("err").textContent=`${DAYS[d]}요일 ${fmt(o.start)}–${fmt(o.end)} "${o.title}"와 겹쳐요.`; return; } }
     if(editing){
-      Object.assign(editing,{title,start:s,end:en,day:[...fDays][0],color:fColor,memo:$("memo").value.trim()});
+      Object.assign(editing,{title,start:s,end:en,day:[...fDays][0],color:fColor,memo:$("memo").value.trim(),hidden:$("fhide").checked});
     } else {
-      fDays.forEach(d=>state.tasks.push({id:uid(),title,day:d,start:s,end:en,color:fColor,memo:$("memo").value.trim(),doneWeek:null}));
+      fDays.forEach(d=>state.tasks.push({id:uid(),title,day:d,start:s,end:en,color:fColor,memo:$("memo").value.trim(),doneWeek:null,hidden:$("fhide").checked}));
     }
     save(); closeForm(); render(); toast("저장했어요");
   };
@@ -977,21 +994,21 @@
     }catch(e){}
   }
 
-  function updNbaBtn(){ $("nbaBtn").classList.toggle("on",!state.hideNba); }
-  $("nbaBtn").onclick=()=>{ state.hideNba=!state.hideNba; save(); updNbaBtn(); render(); toast(state.hideNba?"NBA 일정을 숨겼어요":"NBA 일정을 다시 보여줘요"); };
+  function updNbaBtn(){ $("nbaBtn").classList.toggle("on",!!state.hideNba); updOwnTabs(); }
+  $("nbaBtn").onclick=()=>{ state.hideNba=!state.hideNba; save(); updNbaBtn(); if(view==="mavs"&&state.hideNba) setView("week"); else render(); if(view==="plan") renderPlanner(true); toast(state.hideNba?"숨기기를 켰어요":"숨긴 항목을 다시 보여줘요"); };
   updNbaBtn();
   // ---------- fixed expenses ----------
   const won = n => (Math.round(n)||0).toLocaleString("ko-KR")+"원";
   for(let d=1; d<=31; d++) $("xday").add(new Option(d+"일", d));
   function renderExp(){
     const board=$("board"); board.innerHTML=""; board.className=""; $("below").innerHTML="";
-    const list=(state.expenses||[]).slice().sort((a,b)=>a.day-b.day||a.name.localeCompare(b.name));
+    const list=(state.expenses||[]).filter(x=>!(hideOn()&&x.hidden)).slice().sort((a,b)=>a.day-b.day||a.name.localeCompare(b.name));
     const today=new Date().getDate();
     const card=document.createElement("div"); card.className="xcard";
     card.innerHTML=`<div class="xhead"><b>매월 고정지출</b><span>${list.length}개 항목</span></div>`;
     if(!list.length){ const e=document.createElement("div"); e.className="xrow"; e.style.cssText="justify-content:center;color:var(--muted);font-size:14px;cursor:pointer"; e.textContent="＋ 눌러서 첫 고정지출을 추가하세요"; e.onclick=()=>openExp(null); card.appendChild(e); }
     list.forEach(x=>{ const r=document.createElement("div"); r.className="xrow"+(x.day===today?" today":"")+(x.day<today?" paid":"");
-      r.innerHTML=`<div class="xd">${x.day}일</div><div class="xn">${esc(x.name)}</div><div class="xa">${won(x.amount)}</div>`;
+      r.innerHTML=`<div class="xd">${x.day}일</div><div class="xn">${x.hidden?'<span class="htag">숨김</span>':""}${esc(x.name)}</div><div class="xa">${won(x.amount)}</div>`;
       r.onclick=()=>openExp(x); card.appendChild(r); });
     const total=list.reduce((a,x)=>a+(+x.amount||0),0), left=list.filter(x=>x.day>=today).reduce((a,x)=>a+(+x.amount||0),0);
     const t=document.createElement("div"); t.className="xtot"; t.innerHTML=`<span>합계</span><span class="xa">${won(total)}</span>`; card.appendChild(t);
@@ -1004,7 +1021,7 @@
   function openExp(x){
     xEditing=x||null; $("xerr").textContent="";
     $("xTitle").textContent=x?"고정지출 수정":"고정지출 추가";
-    $("xday").value=x?x.day:new Date().getDate(); $("xname").value=x?x.name:""; $("xamt").value=x?(+x.amount).toLocaleString("ko-KR"):"";
+    $("xday").value=x?x.day:new Date().getDate(); $("xname").value=x?x.name:""; $("xamt").value=x?(+x.amount).toLocaleString("ko-KR"):""; $("xhide").checked=!!(x&&x.hidden);
     $("xdel").style.display=x?"":"none"; $("xscrim").classList.add("open");
     if(!x) setTimeout(()=>$("xname").focus(),50);
   }
@@ -1014,7 +1031,8 @@
     if(!name){ $("xerr").textContent="항목 이름을 입력해 주세요."; return; }
     if(!amount){ $("xerr").textContent="금액을 입력해 주세요."; return; }
     if(!state.expenses) state.expenses=[];
-    if(xEditing) Object.assign(xEditing,{name,amount,day}); else state.expenses.push({id:uid(),name,amount,day});
+    const hidden=$("xhide").checked;
+    if(xEditing) Object.assign(xEditing,{name,amount,day,hidden}); else state.expenses.push({id:uid(),name,amount,day,hidden});
     save(); closeExp(); render(); toast("저장했어요");
   }catch(e){ $("xerr").textContent="오류: "+e.message; } };
   let xDelArm=false;
@@ -1140,7 +1158,7 @@
     planSaving[ym]=false; if(planPending[ym]){ planPending[ym]=false; pFlush(ym); }
   }
   const autoGrow=el=>{ el.style.height="auto"; el.style.height=el.scrollHeight+"px"; };
-  function pProgress(){ const d=pDay(pDate), rs=d.rows.filter(r=>(r.t||"").trim()); $("plProg").textContent=rs.length?`${rs.filter(r=>r.done).length}/${rs.length} 완료`:""; }
+  function pProgress(){ const d=pDay(pDate), rs=d.rows.filter(r=>(r.t||"").trim()&&!(hideOn()&&r.h)); $("plProg").textContent=rs.length?`${rs.filter(r=>r.done).length}/${rs.length} 완료`:""; }
   function pRowEl(r, isGhost){
     const row=document.createElement("div"); row.className="pl-row"+(r.done?" done":"")+(isGhost?" ghost":"");
     const cat=document.createElement("input"); cat.className="cat"; cat.placeholder=isGhost?"분류":""; cat.value=r.c||""; cat.maxLength=12;
@@ -1164,7 +1182,10 @@
     const blurCheck=()=>setTimeout(()=>{ if(!row.isConnected||row.classList.contains("ghost")) return; if(row.contains(document.activeElement)) return; if(!txt.value.trim()&&!cat.value.trim()) removeRow(); },0);
     txt.addEventListener("blur",blurCheck); cat.addEventListener("blur",blurCheck);
     ck.onclick=()=>{ if(row.classList.contains("ghost")) return; r.done=!r.done; row.classList.toggle("done",r.done); ck.textContent=r.done?"✓":""; pSave(pDate); pProgress(); };
-    row.append(cat,txt,ck); setTimeout(()=>autoGrow(txt),0);
+    const hb=document.createElement("button"); hb.type="button"; hb.className="hb"; hb.textContent="숨김"; hb.title="숨김 항목";
+    if(r.h) row.classList.add("hid");
+    hb.onclick=()=>{ if(row.classList.contains("ghost")) return; r.h=!r.h; row.classList.toggle("hid",!!r.h); pSave(pDate); pProgress(); if(r.h&&hideOn()){ row.remove(); toast("숨김 항목으로 바꿨어요"); } };
+    row.append(cat,txt,hb,ck); setTimeout(()=>autoGrow(txt),0);
     return row;
   }
   async function renderPlanner(force){
@@ -1187,7 +1208,7 @@
       <textarea class="pl-memo" id="plMemo" placeholder="메모"></textarea>
       <div class="pl-saved" id="plSaved"></div>
     </div>`;
-    const L=$("plList"); d.rows.forEach(r=>L.appendChild(pRowEl(r,false))); L.appendChild(pRowEl({t:"",c:"",done:false},true));
+    const L=$("plList"); d.rows.filter(r=>!(hideOn()&&r.h)).forEach(r=>L.appendChild(pRowEl(r,false))); L.appendChild(pRowEl({t:"",c:"",done:false},true));
     $("plDday").value=d.dday||""; $("plDday").oninput=()=>{ d.dday=$("plDday").value; pSave(pDate); };
     const m=$("plMemo"); m.value=d.memo||""; setTimeout(()=>autoGrow(m),0); m.oninput=()=>{ autoGrow(m); d.memo=m.value; pSave(pDate); };
     $("plPrev").onclick=()=>pGo(pAdd(pDate,-1));
@@ -1356,7 +1377,7 @@
     const a=document.createElement("a"); a.href=URL.createObjectURL(f); a.download=pv.file.name; document.body.appendChild(a); a.click(); a.remove(); toast("파일을 내려받았어요");
   };
 
-  document.querySelectorAll("header .seg .own").forEach(b=>b.style.display=isOwner?"":"none");
+  updOwnTabs();
   render();
   // scroll near current hour
   setTimeout(()=>{ const h=new Date().getHours(); if(h>START_H+1) window.scrollTo({top:(h-START_H-1)*44, behavior:"instant"}); },50);
