@@ -264,7 +264,10 @@
   .pl-row.ghost .hb{visibility:hidden}
   .hrow{display:inline-flex!important;align-items:center;gap:6px;margin:12px 0 0!important;font-size:13px!important;color:var(--muted)!important;cursor:pointer}
   .hrow input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
-  .sec,.hrow,.pl-row .hb,.htag{display:none!important}
+  .sec,.hrow,.pl-row .hb,.htag,.nhide{display:none!important}
+  body.secret .nhide{display:inline-flex!important}
+  .nhide{align-items:center}
+  .nhide.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   body.secret .sec{display:block!important}
   body.secret .hrow,body.secret .pl-row .hb{display:inline-flex!important}
   body.secret .htag{display:inline!important}
@@ -288,7 +291,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.1</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.2</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -388,6 +391,7 @@
   <div class="mbar" id="nEdBar" style="display:none">
     <button class="ib" id="nBack">‹ 목록</button>
     <h2></h2>
+    <button class="ib nhide" id="nHide" style="font-size:12px">숨김</button>
     <button class="ib red" id="nDel">삭제</button>
   </div>
   <div id="nListWrap" style="flex:1;display:flex;flex-direction:column;min-height:0">
@@ -954,10 +958,10 @@
     return (d.getFullYear()!==now.getFullYear()?d.getFullYear()+"년 ":"")+(d.getMonth()+1)+"월 "+d.getDate()+"일"; }
   function renderNotes(){
     const q=$("nSearch").value.trim().toLowerCase(), L=$("nList"); L.innerHTML="";
-    const list=notes.filter(n=>!q||(n.body||"").toLowerCase().includes(q)).sort((a,b)=>b.updated-a.updated);
+    const list=notes.filter(n=>!(hideOn()&&n.hidden)).filter(n=>!q||(n.body||"").toLowerCase().includes(q)).sort((a,b)=>b.updated-a.updated);
     if(!list.length){ L.innerHTML=`<div class="nempty">${q?"검색 결과가 없어요.":"메모가 없어요.<br>＋ 새 메모를 눌러 적어 보세요."}</div>`; return; }
     list.forEach(n=>{ const el=document.createElement("div"); el.className="nitem";
-      el.innerHTML=`<div class="nt">${esc(nTitle(n))}</div>${nPreview(n)?`<div class="np">${esc(nPreview(n))}</div>`:""}<div class="nd">${nDate(n.updated)}</div>`;
+      el.innerHTML=`<div class="nt">${n.hidden?'<span class="htag">숨김</span>':""}${esc(nTitle(n))}</div>${nPreview(n)?`<div class="np">${esc(nPreview(n))}</div>`:""}<div class="nd">${nDate(n.updated)}</div>`;
       el.onclick=()=>openNote(n); L.appendChild(el); });
   }
   function showList(){
@@ -966,11 +970,12 @@
     $("nListBar").style.display=""; $("nListWrap").style.display="flex"; renderNotes();
   }
   function openNote(n){
-    nCur=n; $("nListBar").style.display="none"; $("nListWrap").style.display="none";
+    nCur=n; $("nHide").classList.toggle("on",!!n.hidden); $("nListBar").style.display="none"; $("nListWrap").style.display="none";
     $("nEdBar").style.display=""; $("nEd").style.display="flex";
     $("nText").value=n.body||""; $("nMeta").textContent=n.updated?("수정 "+nDate(n.updated)):"";
     setTimeout(()=>$("nText").focus(),50);
   }
+  $("nHide").onclick=()=>{ if(!nCur) return; nCur.hidden=!nCur.hidden; $("nHide").classList.toggle("on",!!nCur.hidden); notesSave(); toast(nCur.hidden?"숨김 메모로 바꿨어요":"숨김을 풀었어요"); };
   $("nNew").onclick=()=>{ const n={id:uid(),body:"",updated:Date.now()}; notes.push(n); openNote(n); };
   $("nBack").onclick=showList;
   $("nText").oninput=()=>{ if(!nCur) return; nCur.body=$("nText").value; nCur.updated=Date.now(); $("nMeta").textContent="저장 중…"; notesSave(); };
