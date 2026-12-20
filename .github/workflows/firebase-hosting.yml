@@ -1,0 +1,16 @@
+name: 새 주소(myday-85b07.web.app)에 배포
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}      # Actions 화면에서 "Run workflow"로 바로 배포
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: myday-85b07
+          channelId: live
