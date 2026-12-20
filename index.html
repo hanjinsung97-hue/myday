@@ -291,7 +291,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.2</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.3</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -502,7 +502,7 @@
     if(m) m.style.display=(isOwner&&!state.hideNba)?"":"none";
   }
   // 숨기기(state.hideNba)를 켜면 NBA 경기와 '숨김' 표시한 항목을 감춰요
-  const hideOn = () => !!state.hideNba;
+  const hideOn = () => isOwner && !!state.hideNba; // 숨기기는 주인 계정에서만
   const visEvents = () => state.events.filter(ev=>!((hideOn()||!isOwner)&&isNba(ev)) && !(hideOn()&&ev.hidden) && !(!hideOn()&&ev.rev));
   // 반대(rev): 숨기기를 켰을 때만 보이는 주간 항목
   const visTasks = () => state.tasks.filter(t=>hideOn() ? !t.hidden : !t.rev);
@@ -1071,7 +1071,7 @@
   function openSettings(){ updNbaBtn(); updateLockBtn(); refreshPush(); $("acctSheet").classList.add("open"); }
   $("setBtn").onclick=()=>{
     const now=Date.now();
-    if(now-setTapAt<400){ clearTimeout(setTapTimer); setTapAt=0; document.body.classList.add("secret"); openSettings(); return; }
+    if(now-setTapAt<400 && isOwner){ clearTimeout(setTapTimer); setTapAt=0; document.body.classList.add("secret"); openSettings(); return; }
     setTapAt=now; clearTimeout(setTapTimer);
     setTapTimer=setTimeout(()=>{ document.body.classList.remove("secret"); openSettings(); },400);
   };

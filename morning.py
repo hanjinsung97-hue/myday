@@ -105,6 +105,22 @@ def main():
         tx.update(ref, {"lastSent": today})
         return True
 
+    # 숨기기 기능은 주인 계정에서만 (firebase-config.js의 ownerEmail)
+    import re
+    from firebase_admin import auth
+    try:
+        owner = re.search(r'ownerEmail\s*=\s*"([^"]+)"', open("firebase-config.js", encoding="utf-8").read()).group(1).strip().lower()
+    except Exception:
+        owner = ""
+
+    def is_owner(uid):
+        if not owner or owner.startswith("여기에"):
+            return True
+        try:
+            return (auth.get_user(uid).email or "").lower() == owner
+        except Exception:
+            return False
+
     sent = 0
     for user in db.collection("users").list_documents():
         push_ref = user.collection("data").document("push")
@@ -116,6 +132,8 @@ def main():
             print("오늘은 이미 보냈어요 → 건너뜀")
             continue
         tt = user.collection("data").document("timetable").get().to_dict() or {}
+        if not is_owner(user.id):
+            tt["hideNba"] = False
         title, body = compose(tt)
         dead = []
         ok = 0
