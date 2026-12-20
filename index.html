@@ -268,6 +268,7 @@
   body.secret .sec{display:block!important}
   body.secret .hrow,body.secret .pl-row .hb{display:inline-flex!important}
   body.secret .htag{display:inline!important}
+  #eform.noweek .wk{display:none!important}
 </style>
 </head>
 <body>
@@ -287,7 +288,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.9</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V2.0</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -311,6 +312,7 @@
     <label for="memo">메모</label>
     <textarea id="memo" placeholder="선택 사항" maxlength="300"></textarea>
     <label class="hrow" for="fhide"><input type="checkbox" id="fhide">숨김</label>
+    <label class="hrow" for="frev" style="margin-left:14px!important"><input type="checkbox" id="frev">반대</label>
     <div class="err" id="err" style="margin-top:12px"></div>
     <div class="actions">
       <button type="button" class="btn danger" id="del">삭제</button>
@@ -353,6 +355,7 @@
     <label for="ememo">메모</label>
     <textarea id="ememo" placeholder="선택 사항" maxlength="300"></textarea>
     <label class="hrow" for="ehide"><input type="checkbox" id="ehide">숨김</label>
+    <label class="hrow wk" for="erev" style="margin-left:14px!important"><input type="checkbox" id="erev">반대</label>
     <label class="ddrow" for="edday"><input type="checkbox" id="edday"> <span><b>D-day로 표시</b><br><small>월간 화면 위에 남은 날짜를 보여줘요</small></span></label>
     <label class="ddrow" for="emonth"><input type="checkbox" id="emonth" checked> <span><b>월간 달력에 표시</b><br><small>끄면 주간 시간표에만 보여요</small></span></label>
     <div class="err" id="eerr" style="margin-top:12px"></div>
@@ -496,8 +499,9 @@
   }
   // 숨기기(state.hideNba)를 켜면 NBA 경기와 '숨김' 표시한 항목을 감춰요
   const hideOn = () => !!state.hideNba;
-  const visEvents = () => state.events.filter(ev=>!((hideOn()||!isOwner)&&isNba(ev)) && !(hideOn()&&ev.hidden));
-  const visTasks = () => hideOn() ? state.tasks.filter(t=>!t.hidden) : state.tasks;
+  const visEvents = () => state.events.filter(ev=>!((hideOn()||!isOwner)&&isNba(ev)) && !(hideOn()&&ev.hidden) && !(!hideOn()&&ev.rev));
+  // 반대(rev): 숨기기를 켰을 때만 보이는 주간 항목
+  const visTasks = () => state.tasks.filter(t=>hideOn() ? !t.hidden : !t.rev);
   const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const isDone = t => t.doneWeek === weekKey;
   const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -774,10 +778,10 @@
     eEditing=ev||null; $("eerr").textContent="";
     if(ev){
       $("eTitle").textContent="일정 수정"; $("etitle").value=ev.title; $("edate").value=ev.date; $("ememo").value=ev.memo||"";
-      es.value=ev.start==null?"":ev.start; ee.value=ev.end==null?600:ev.end; eColor=ev.color; $("edel").style.display=""; $("edday").checked=!!ev.dday; $("emonth").checked=ev.src!=="week"; $("ehide").checked=!!ev.hidden;
+      es.value=ev.start==null?"":ev.start; ee.value=ev.end==null?600:ev.end; eColor=ev.color; $("edel").style.display=""; $("edday").checked=!!ev.dday; $("emonth").checked=ev.src!=="week"; $("ehide").checked=!!ev.hidden; $("erev").checked=!!ev.rev; $("eform").classList.toggle("noweek",ev.src!=="week");
     } else {
       $("eTitle").textContent="일정 추가"; $("etitle").value=""; $("ememo").value=""; $("edate").value=dateKey||selDate;
-      es.value=""; ee.value=600; eColor=COLORS[1]; $("edel").style.display="none"; $("edday").checked=false; $("emonth").checked=true; $("ehide").checked=false;
+      es.value=""; ee.value=600; eColor=COLORS[1]; $("edel").style.display="none"; $("edday").checked=false; $("emonth").checked=true; $("ehide").checked=false; $("erev").checked=false; $("eform").classList.add("noweek");
     }
     syncEnd(); drawEColors(); $("escrim").classList.add("open");
     if(!ev) setTimeout(()=>$("etitle").focus(),50);
@@ -791,7 +795,7 @@
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ $("eerr").textContent="날짜를 골라 주세요."; return; }
     const allDay=es.value==="", s=allDay?null:+es.value, en=allDay?null:+ee.value;
     if(!allDay && en<=s){ $("eerr").textContent="종료 시간이 시작보다 늦어야 해요."; return; }
-    const data={title,date,start:s,end:en,color:eColor,memo:$("ememo").value.trim(),dday:$("edday").checked,src:$("emonth").checked?"month":"week",hidden:$("ehide").checked};
+    const data={title,date,start:s,end:en,color:eColor,memo:$("ememo").value.trim(),dday:$("edday").checked,src:$("emonth").checked?"month":"week",hidden:$("ehide").checked,rev:$("emonth").checked?false:$("erev").checked};
     if(eEditing) Object.assign(eEditing,data); else state.events.push(Object.assign({id:uid()},data));
     selDate=date; const d=new Date(date+"T00:00"); if(view==="month") mCursor=new Date(d.getFullYear(),d.getMonth(),1);
     save(); closeEvent(); render(); toast("저장했어요");
@@ -827,14 +831,14 @@
     if(task){
       $("repWrap").style.display="none"; $("repHint").textContent="📌 매주 반복되는 고정 일정이에요.";
       $("fTitle").textContent="고정 일정 수정"; $("title").value=task.title; $("memo").value=task.memo||"";
-      fDays=new Set([task.day]); fColor=task.color; startSel.value=task.start; endSel.value=task.end; $("del").style.display=""; $("fhide").checked=!!task.hidden;
+      fDays=new Set([task.day]); fColor=task.color; startSel.value=task.start; endSel.value=task.end; $("del").style.display=""; $("fhide").checked=!!task.hidden; $("frev").checked=!!task.rev;
       $("doneBtn").style.display=weekOff?"none":""; $("doneBtn").textContent=isDone(task)?"✓ 이번 주 완료됨 · 눌러서 취소":"○ 이번 주 완료로 표시";
     } else {
       $("repWrap").style.display=""; document.querySelector('#rep button[data-r="once"]').textContent=weekOff?"다음 주만":"이번 주만"; setRep("once");
       $("fTitle").textContent="일정 추가"; $("title").value=""; $("memo").value="";
       fDays=new Set([day!=null?day:selDay]);
       const s = start!=null ? start : Math.max(START_H*60, Math.min((new Date().getHours()+1)*60, (END_H-1)*60));
-      startSel.value=s; endSel.value=Math.min(s+60, END_H*60); $("del").style.display="none"; $("fhide").checked=false; $("doneBtn").style.display="none";
+      startSel.value=s; endSel.value=Math.min(s+60, END_H*60); $("del").style.display="none"; $("fhide").checked=false; $("frev").checked=false; $("doneBtn").style.display="none";
     }
     drawPickers(); $("scrim").classList.add("open");
     if(!task) setTimeout(()=>$("title").focus(),50);
@@ -858,14 +862,14 @@
     if(en<=s){ $("err").textContent="종료 시간이 시작보다 늦어야 해요."; return; }
     const memo=$("memo").value.trim();
     if(!editing && rep==="once"){
-      fDays.forEach(d=>state.events.push({id:uid(),title,date:ymd(dateOf(d)),start:s,end:en,color:fColor,memo,src:"week",hidden:$("fhide").checked}));
+      fDays.forEach(d=>state.events.push({id:uid(),title,date:ymd(dateOf(d)),start:s,end:en,color:fColor,memo,src:"week",hidden:$("fhide").checked,rev:$("frev").checked}));
       save(); closeForm(); render(); toast(weekOff?"다음 주에만 추가했어요":"이번 주에만 추가했어요"); return;
     }
     for(const d of fDays){ const o=overlaps(d,s,en,editing&&editing.id); if(o){ $("err").textContent=`${DAYS[d]}요일 ${fmt(o.start)}–${fmt(o.end)} "${o.title}"와 겹쳐요.`; return; } }
     if(editing){
-      Object.assign(editing,{title,start:s,end:en,day:[...fDays][0],color:fColor,memo:$("memo").value.trim(),hidden:$("fhide").checked});
+      Object.assign(editing,{title,start:s,end:en,day:[...fDays][0],color:fColor,memo:$("memo").value.trim(),hidden:$("fhide").checked,rev:$("frev").checked});
     } else {
-      fDays.forEach(d=>state.tasks.push({id:uid(),title,day:d,start:s,end:en,color:fColor,memo:$("memo").value.trim(),doneWeek:null,hidden:$("fhide").checked}));
+      fDays.forEach(d=>state.tasks.push({id:uid(),title,day:d,start:s,end:en,color:fColor,memo:$("memo").value.trim(),doneWeek:null,hidden:$("fhide").checked,rev:$("frev").checked}));
     }
     save(); closeForm(); render(); toast("저장했어요");
   };
@@ -1391,6 +1395,7 @@
   };
 
   updOwnTabs();
+  [["fhide","frev"],["ehide","erev"]].forEach(([h,r])=>{ $(h).addEventListener("change",()=>{ if($(h).checked) $(r).checked=false; }); $(r).addEventListener("change",()=>{ if($(r).checked) $(h).checked=false; }); });
   render();
   // scroll near current hour
   setTimeout(()=>{ const h=new Date().getHours(); if(h>START_H+1) window.scrollTo({top:(h-START_H-1)*44, behavior:"instant"}); },50);
