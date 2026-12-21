@@ -284,6 +284,10 @@
   body.secret .hrow,body.secret .pl-row .hb{display:inline-flex!important}
   body.secret .htag{display:inline!important}
   #eform.noweek .wk{display:none!important}
+  /* 주간: 이번 주/다음 주 버튼과 요일·날짜 줄을 상단 아래에 고정 */
+  .board.week{overflow:clip}
+  .wtop{position:sticky;top:var(--hdrH,0px);z-index:6;background:var(--panel)}
+  .wtop .whead{position:static}
   /* 메뉴(여닫이) */
   .menuBtn{border:0;background:none;color:var(--ink);font-size:22px;line-height:1;cursor:pointer;padding:2px 8px 2px 0;vertical-align:-1px}
   .curTab{font-size:13px;font-weight:500;color:var(--accent);margin-left:2px;vertical-align:2px}
@@ -847,7 +851,7 @@
       const wn=document.createElement("div"); wn.className="wnav";
       wn.innerHTML=`<button type="button" data-w="0" class="${weekOff===0?"on":""}">이번 주</button><button type="button" data-w="1" class="${weekOff===1?"on":""}">다음 주 ›</button>`;
       wn.querySelectorAll("button").forEach(b=>b.onclick=()=>setWeek(+b.dataset.w));
-      board.appendChild(wn); board.appendChild(head);
+      const top=document.createElement("div"); top.className="wtop"; top.append(wn,head); board.appendChild(top); setHdrH();
       const g=document.createElement("div"); g.className="grid"; g.style.gridTemplateColumns=cols;
       g.appendChild(hours); for(let i=0;i<7;i++) g.appendChild(buildCol(i,true)); board.appendChild(g);
     }
@@ -855,6 +859,9 @@
 
   // 탭 목록: [보기 이름, 버튼 id, 헤더에 보일 이름]
   const VIEWS=[["week","vWeek","주간"],["month","vMonth","월간"],["plan","vPlan","플래너"],["exp","vExp","고정지출"],["asset","vAsset","자산관리"],["tax","vTax","세무사"],["mavs","vMavs","댈러스"]];
+  // 상단(헤더) 높이를 재서 주간 요일 줄이 그 바로 아래에 붙게 해요
+  function setHdrH(){ document.documentElement.style.setProperty("--hdrH",$("hdr").offsetHeight+"px"); }
+  window.addEventListener("resize",setHdrH); try{ document.fonts.ready.then(setHdrH); }catch(e){}
   function setView(v){
     view=v; VIEWS.forEach(([k,id,nm])=>{ $(id).classList.toggle("on",v===k); if(v===k) $("curTab").textContent=nm; });
     document.documentElement.style.setProperty("--hour", v==="week" ? "44px" : "56px");
