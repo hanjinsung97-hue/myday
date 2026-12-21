@@ -331,7 +331,7 @@
       <div class="sub" id="weekLabel"></div>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.10</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.11</span></span></div>
 </header>
 <nav class="drawer" id="drawer" aria-label="메뉴">
   <div class="dscrim" id="dScrim"></div>
@@ -860,7 +860,7 @@
   // 탭 목록: [보기 이름, 버튼 id, 헤더에 보일 이름]
   const VIEWS=[["week","vWeek","주간"],["month","vMonth","월간"],["plan","vPlan","플래너"],["exp","vExp","고정지출"],["asset","vAsset","자산관리"],["tax","vTax","세무사"],["mavs","vMavs","댈러스"]];
   // 상단(헤더) 높이를 재서 주간 요일 줄이 그 바로 아래에 붙게 해요
-  function setHdrH(){ document.documentElement.style.setProperty("--hdrH",$("hdr").offsetHeight+"px"); }
+  function setHdrH(){ document.documentElement.style.setProperty("--hdrH",($("hdr").getBoundingClientRect().height-1)+"px"); } // 소수점 높이 때문에 틈이 생기지 않게 1px 겹쳐요 (헤더가 위에 그려짐)
   window.addEventListener("resize",setHdrH); try{ document.fonts.ready.then(setHdrH); }catch(e){}
   function setView(v){
     view=v; VIEWS.forEach(([k,id,nm])=>{ $(id).classList.toggle("on",v===k); if(v===k) $("curTab").textContent=nm; });
