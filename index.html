@@ -295,7 +295,7 @@
   <button id="setBtn" class="gear" aria-label="설정">⚙️</button>
   <div class="top">
     <div>
-      <h1>나의 일상 <button id="memoBtn" aria-label="메모" style="border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px;vertical-align:2px">📝</button><button id="chatBtn" aria-label="챗봇" style="border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px;vertical-align:2px">💬</button></h1>
+      <h1>나의 일상 <button id="memoBtn" aria-label="메모" style="border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px;vertical-align:2px">📝</button><button id="chatBtn" aria-label="챗봇" style="display:none;border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px;vertical-align:2px">💬</button></h1>
       <div class="sub" id="weekLabel"></div>
     </div>
     <div class="seg" role="tablist">
@@ -307,7 +307,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.6</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.7</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -528,6 +528,7 @@
     isOwner=!!v; try{ localStorage.setItem("naui-owner",isOwner?"1":"0"); }catch(e){}
     updOwnTabs();
     const hd=document.getElementById("hideDesc"); if(hd) hd.textContent=isOwner?"켜면 NBA 경기·댈러스 탭과 숨김 표시한 항목이 안 보여요":"켜면 숨김 표시한 항목이 안 보여요";
+    if(!isOwner){ const cv=document.getElementById("chatView"); if(cv) cv.classList.remove("show"); }
     if(!isOwner && (view==="tax"||view==="mavs")) setView("week"); else render();
   }
   // 세무사 탭: 주인만 · 댈러스 탭: 주인 + NBA 일정 켜짐일 때만
@@ -535,6 +536,7 @@
     const t=document.getElementById("vTax"), m=document.getElementById("vMavs");
     if(t) t.style.display=isOwner?"":"none";
     if(m) m.style.display=(isOwner&&!state.hideNba)?"":"none";
+    const c=document.getElementById("chatBtn"); if(c) c.style.display=isOwner?"":"none"; // 챗봇은 주인만
   }
   // 숨기기(state.hideNba)를 켜면 NBA 경기와 '숨김' 표시한 항목을 감춰요
   const hideOn = () => isOwner && !!state.hideNba; // 숨기기는 주인 계정에서만
