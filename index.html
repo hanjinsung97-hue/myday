@@ -183,6 +183,7 @@
   .cin .ib{height:42px}
   .cnote{align-self:center;font-size:12px;color:var(--muted);text-align:center;padding:2px 8px;white-space:pre-wrap}
   .cnote.bad{color:#d0453a}
+  .cundo{margin-top:4px;border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:12px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
   .cmsg.bot.wait{color:var(--muted)}
   .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 12px 0;scrollbar-width:none}
   .chips button{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:16px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
@@ -305,7 +306,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.8</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.9</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -1451,6 +1452,10 @@
       input_schema:{type:"object",properties:{date:{type:"string",description:"YYYY-MM-DD"}},required:["date"],additionalProperties:false} },
     { name:"add_event", description:"특정 날짜에 일정을 하나 추가해요. 시간이 없으면 하루 종일 일정이 돼요. 사용자가 추가해 달라고 분명히 말했을 때만 써요.",
       input_schema:{type:"object",properties:{title:{type:"string",description:"일정 이름 (60자 이내)"},date:{type:"string",description:"YYYY-MM-DD"},start_time:{type:"string",description:"시작 HH:MM (하루 종일이면 생략)"},end_time:{type:"string",description:"종료 HH:MM (생략하면 시작 1시간 뒤)"},memo:{type:"string",description:"메모 (선택)"}},required:["title","date"],additionalProperties:false} },
+    { name:"update_event", description:"날짜가 정해진 일정(kind:event)을 고쳐요. 먼저 get_schedule로 id를 찾아요. 바꿀 항목만 넣어요. 하루 종일로 바꾸려면 all_day:true. 사용자가 고쳐 달라고 분명히 말했을 때만 써요.",
+      input_schema:{type:"object",properties:{id:{type:"string"},title:{type:"string"},date:{type:"string",description:"YYYY-MM-DD"},start_time:{type:"string",description:"HH:MM"},end_time:{type:"string",description:"HH:MM"},all_day:{type:"boolean"},memo:{type:"string"}},required:["id"],additionalProperties:false} },
+    { name:"update_weekly", description:"매주 반복되는 할 일(kind:weekly)을 고쳐요. 바꾸면 모든 주에 적용돼요. 먼저 get_schedule로 id를 찾아요. 바꿀 항목만 넣어요. 사용자가 고쳐 달라고 분명히 말했을 때만 써요.",
+      input_schema:{type:"object",properties:{id:{type:"string"},title:{type:"string"},weekday:{type:"string",enum:["월","화","수","목","금","토","일"]},start_time:{type:"string",description:"HH:MM"},end_time:{type:"string",description:"HH:MM"},memo:{type:"string"}},required:["id"],additionalProperties:false} },
     { name:"add_planner_todo", description:"그날의 플래너에 할 일 한 줄을 추가해요. 사용자가 추가해 달라고 분명히 말했을 때만 써요.",
       input_schema:{type:"object",properties:{date:{type:"string",description:"YYYY-MM-DD"},text:{type:"string",description:"할 일 (200자 이내)"},category:{type:"string",description:"분류 (12자 이내, 선택)"}},required:["date","text"],additionalProperties:false} }
   ].map(t=>Object.assign(t,{eager_input_streaming:true}));
@@ -1466,6 +1471,14 @@
       if(a.start_time!=null&&isNaN(toMin(a.start_time))) return "start_time은 HH:MM으로 주세요";
       if(a.end_time!=null&&isNaN(toMin(a.end_time))) return "end_time은 HH:MM으로 주세요";
       if(a.end_time!=null&&a.start_time==null) return "end_time만 있을 수는 없어요"; return ""; }
+    if(name==="update_event"||name==="update_weekly"){ const e=str("id",true)||str("title")||str("start_time")||str("end_time")||str("memo")||str("weekday"); if(e) return e;
+      if(a.title!=null&&!a.title.trim()) return "일정 이름이 비었어요";
+      if(a.date!=null&&!isYmd(a.date)) return "날짜는 YYYY-MM-DD로 주세요";
+      if(a.start_time!=null&&isNaN(toMin(a.start_time))) return "start_time은 HH:MM으로 주세요";
+      if(a.end_time!=null&&isNaN(toMin(a.end_time))) return "end_time은 HH:MM으로 주세요";
+      if(a.weekday!=null&&!(a.weekday in {"월":1,"화":1,"수":1,"목":1,"금":1,"토":1,"일":1})) return "weekday는 월~일 중 하나예요";
+      if(a.all_day!=null&&typeof a.all_day!=="boolean") return "all_day는 true/false예요";
+      const keys=Object.keys(a).filter(k=>k!=="id"); if(!keys.length) return "바꿀 내용이 없어요"; return ""; }
     if(name==="add_planner_todo"){ const e=str("text",true)||str("category"); if(e) return e; if(!a.text.trim()) return "할 일이 비었어요"; return isYmd(a.date)?"":"날짜는 YYYY-MM-DD로 주세요"; }
     return "모르는 도구예요";
   }
@@ -1474,8 +1487,8 @@
       const out=[], d=new Date(a.start_date+"T00:00"), end=new Date(a.end_date+"T00:00");
       for(; d<=end; d.setDate(d.getDate()+1)){
         const k=ymd(d), wd=(d.getDay()+6)%7, items=[];
-        visTasks().filter(t=>t.day===wd).forEach(t=>items.push({kind:"weekly",title:t.title,start:tm(t.start),end:tm(t.end),memo:t.memo||undefined,done_this_week:(k>=weekKey&&k<pAdd(weekKey,7))?isDone(t):undefined}));
-        visEvents().filter(ev=>ev.date===k).forEach(ev=>items.push({kind:"event",title:ev.title,start:tm(ev.start),end:tm(ev.end),all_day:ev.start==null||undefined,memo:ev.memo||undefined}));
+        visTasks().filter(t=>t.day===wd).forEach(t=>items.push({kind:"weekly",id:t.id,title:t.title,start:tm(t.start),end:tm(t.end),memo:t.memo||undefined,done_this_week:(k>=weekKey&&k<pAdd(weekKey,7))?isDone(t):undefined}));
+        visEvents().filter(ev=>ev.date===k).forEach(ev=>items.push({kind:"event",id:ev.id,title:ev.title,start:tm(ev.start),end:tm(ev.end),all_day:ev.start==null||undefined,memo:ev.memo||undefined}));
         items.sort((x,y)=>(x.start||"")<(y.start||"")?-1:1);
         out.push({date:k,weekday:DAYS[wd],items});
       }
@@ -1493,6 +1506,40 @@
       chatNote("📅 일정 추가: "+ev.date+" "+(s==null?"하루 종일":tm(s)+"–"+tm(en))+" "+ev.title);
       return {ok:true};
     }
+    if(name==="update_event"){
+      const ev=state.events.find(x=>x.id===a.id&&visEvents().includes(x)); if(!ev) return {error:"그 id의 일정이 없어요. get_schedule로 다시 찾아 주세요"};
+      const before=JSON.parse(JSON.stringify(ev)), n={};
+      if(a.title!=null) n.title=a.title.trim().slice(0,60);
+      if(a.date!=null) n.date=a.date;
+      if(a.memo!=null) n.memo=a.memo.trim().slice(0,300);
+      if(a.all_day===true){ n.start=null; n.end=null; }
+      else if(a.start_time!=null||a.end_time!=null){
+        const s0=a.start_time!=null?toMin(a.start_time):ev.start; if(s0==null) return {error:"하루 종일 일정이라 시작 시간도 같이 주세요"};
+        const e0=a.end_time!=null?toMin(a.end_time):(a.start_time!=null&&ev.start!=null&&ev.end!=null?Math.min(s0+(ev.end-ev.start),1440):Math.min(s0+60,1440));
+        if(e0<=s0) return {error:"종료 시간이 시작보다 늦어야 해요"}; n.start=s0; n.end=e0;
+      }
+      Object.assign(ev,n); save(); render(); toast("챗봇이 일정을 고쳤어요");
+      const desc=x=>x.date+" "+(x.start==null?"하루 종일":tm(x.start)+"–"+tm(x.end))+" "+x.title;
+      chatUndo("✏️ 일정 수정: "+desc(before)+"\n→ "+desc(ev),()=>{ const cur=state.events.find(x=>x.id===before.id); if(!cur) return false; Object.keys(cur).forEach(k=>delete cur[k]); Object.assign(cur,before); return true; });
+      return {ok:true,now:{title:ev.title,date:ev.date,start:tm(ev.start)||null,end:tm(ev.end)||null}};
+    }
+    if(name==="update_weekly"){
+      const t=state.tasks.find(x=>x.id===a.id&&visTasks().includes(x)); if(!t) return {error:"그 id의 주간 할 일이 없어요. get_schedule로 다시 찾아 주세요"};
+      const before=JSON.parse(JSON.stringify(t)), n={};
+      if(a.title!=null) n.title=a.title.trim().slice(0,60);
+      if(a.memo!=null) n.memo=a.memo.trim().slice(0,300);
+      if(a.weekday!=null) n.day=BOT_WD[a.weekday];
+      if(a.start_time!=null||a.end_time!=null){
+        const s0=a.start_time!=null?toMin(a.start_time):t.start, e0=a.end_time!=null?toMin(a.end_time):(a.start_time!=null?Math.min(s0+(t.end-t.start),1440):t.end);
+        if(e0<=s0) return {error:"종료 시간이 시작보다 늦어야 해요"}; n.start=s0; n.end=e0;
+      }
+      const day=n.day!=null?n.day:t.day, st=n.start!=null?n.start:t.start, en=n.end!=null?n.end:t.end;
+      if(overlaps(day,st,en,t.id)) return {error:"그 시간에 다른 주간 할 일이 있어서 겹쳐요"};
+      Object.assign(t,n); save(); render(); toast("챗봇이 주간 할 일을 고쳤어요");
+      const desc=x=>"매주 "+DAYS[x.day]+" "+tm(x.start)+"–"+tm(x.end)+" "+x.title;
+      chatUndo("✏️ 주간 수정: "+desc(before)+"\n→ "+desc(t),()=>{ const cur=state.tasks.find(x=>x.id===before.id); if(!cur) return false; Object.keys(cur).forEach(k=>delete cur[k]); Object.assign(cur,before); return true; });
+      return {ok:true};
+    }
     if(name==="add_planner_todo"){
       await pLoad(pYm(a.date)); const p=pDay(a.date);
       p.rows.push({t:a.text.trim().slice(0,200),c:(a.category||"").trim().slice(0,12),done:false}); pSave(a.date);
@@ -1507,10 +1554,17 @@
     return "너는 '나의 일상' 앱 안에 있는 개인 비서 챗봇이야. 항상 한국어로, 짧고 친근하게 답해. 마크다운 기호(**, #, 표)는 쓰지 말고 평범한 문장과 줄바꿈만 써.\n"
       +"오늘은 "+todayKey+" ("+DAYS[(n.getDay()+6)%7]+"요일), 지금 시각은 "+fmt(n.getHours()*60+n.getMinutes())+"이야. 시간대는 한국 시간.\n"
       +"사용자의 일정은 도구로 확인해. '내일', '다음 주' 같은 말은 오늘 날짜로 계산해. 주간 할 일(weekly)은 매주 같은 요일에 반복돼.\n"
-      +"일정이나 플래너 할 일 추가는 사용자가 분명히 부탁했을 때만 하고, 추가한 뒤엔 무엇을 언제로 넣었는지 한 줄로 알려줘. 수정이나 삭제는 할 수 없으니 앱에서 직접 하라고 안내해.";
+      +"일정이나 플래너 할 일 추가는 사용자가 분명히 부탁했을 때만 하고, 추가한 뒤엔 무엇을 언제로 넣었는지 한 줄로 알려줘. 일정 수정도 할 수 있어: 먼저 get_schedule로 해당 일정의 id를 찾고, 비슷한 일정이 여러 개라 어느 것인지 애매하면 고치기 전에 사용자에게 물어봐. 고친 뒤엔 무엇을 어떻게 바꿨는지 한 줄로 알려줘. 삭제는 할 수 없으니 앱에서 직접 하라고 안내해.";
   }
   function chatEl(cls, text){ const el=document.createElement("div"); el.className=cls; el.textContent=text; $("cList").appendChild(el); $("cList").scrollTop=$("cList").scrollHeight; return el; }
   const chatNote=(t,bad)=>chatEl("cnote"+(bad?" bad":""),t);
+  const BOT_WD={"월":0,"화":1,"수":2,"목":3,"금":4,"토":5,"일":6};
+  // 수정 내용 표시 + 되돌리기 버튼
+  function chatUndo(text, undo){
+    const el=chatNote(text); const b=document.createElement("button"); b.type="button"; b.className="cundo"; b.textContent="되돌리기";
+    b.onclick=()=>{ if(undo()){ save(); render(); toast("되돌렸어요"); b.replaceWith("  (되돌림)"); chatMsgs.push({role:"user",content:"(사용자가 방금 수정을 앱에서 되돌렸어요)"}); } else toast("되돌릴 수 없어요"); };
+    el.append("\n",b);
+  }
   function chatKeyState(){ const k=chatKey(); $("aiState").textContent=k?"저장됨 · "+k.slice(0,7)+"…"+k.slice(-4):"없음 · 키를 넣어야 챗봇을 쓸 수 있어요"; $("cKeyIn").value=""; }
   // 키가 없거나 틀리면 설정 화면의 키 칸으로 보내요
   function chatShowKey(){ $("chatView").classList.remove("show"); openSettings(); setTimeout(()=>{ $("aiSet").scrollIntoView({block:"center"}); $("cKeyIn").focus(); },80); }
@@ -1554,7 +1608,7 @@
         for(const b of msg.content){ if(b.type!=="tool_use") continue;
           const bad=chatCheck(b.name,b.input);
           if(bad){ results.push({type:"tool_result",tool_use_id:b.id,is_error:true,content:bad}); continue; }
-          try{ results.push({type:"tool_result",tool_use_id:b.id,content:JSON.stringify(await chatRun(b.name,b.input))}); }
+          try{ const r=await chatRun(b.name,b.input); results.push(Object.assign({type:"tool_result",tool_use_id:b.id,content:JSON.stringify(r)},r&&r.error?{is_error:true}:{})); }
           catch(e){ results.push({type:"tool_result",tool_use_id:b.id,is_error:true,content:"실행 실패: "+e.message}); }
         }
         chatMsgs.push({role:"user",content:results});
