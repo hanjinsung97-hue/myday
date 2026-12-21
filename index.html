@@ -173,6 +173,21 @@
   .ned{flex:1;display:none;flex-direction:column;padding:0 12px 12px}
   .ned textarea{flex:1;width:100%;resize:none;font:inherit;font-size:16px;line-height:1.6;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);min-height:200px}
   .ned .meta{font-size:11px;color:var(--muted);padding:6px 2px 0}
+  /* chatbot */
+  .clist{flex:1;overflow:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px}
+  .cmsg{max-width:86%;padding:10px 13px;border-radius:14px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .cmsg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+  .cmsg.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .cin{display:flex;gap:8px;padding:8px 12px 12px;align-items:flex-end}
+  .cin textarea{flex:1;resize:none;font:inherit;font-size:16px;line-height:1.4;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-height:140px}
+  .cin .ib{height:42px}
+  .cnote{align-self:center;font-size:12px;color:var(--muted);text-align:center;padding:2px 8px;white-space:pre-wrap}
+  .cnote.bad{color:#d0453a}
+  .cmsg.bot.wait{color:var(--muted)}
+  .ckey{padding:8px 16px;display:none;flex-direction:column;gap:10px}
+  .ckey input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 12px 0;scrollbar-width:none}
+  .chips button{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:16px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
   .ddrow{display:flex!important;align-items:center;gap:10px;margin:14px 0 0!important;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)!important;font-size:14px!important;cursor:pointer}
   .ddrow input{width:20px;height:20px;accent-color:var(--accent);flex:none}
   .ddrow small{color:var(--muted);font-size:12px}
@@ -280,7 +295,7 @@
   <button id="setBtn" class="gear" aria-label="설정">⚙️</button>
   <div class="top">
     <div>
-      <h1>나의 일상 <button id="memoBtn" aria-label="메모" style="border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px;vertical-align:2px">📝</button></h1>
+      <h1>나의 일상 <button id="memoBtn" aria-label="메모" style="border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px;vertical-align:2px">📝</button><button id="chatBtn" aria-label="챗봇" style="border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px;vertical-align:2px">💬</button></h1>
       <div class="sub" id="weekLabel"></div>
     </div>
     <div class="seg" role="tablist">
@@ -292,7 +307,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.5</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.6</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -400,6 +415,25 @@
     <div class="nlist" id="nList"></div>
   </div>
   <div class="ned" id="nEd"><textarea id="nText" placeholder="첫 줄이 제목이 돼요"></textarea><div class="meta" id="nMeta"></div></div>
+</div>
+<div class="memo" id="chatView">
+  <div class="mbar">
+    <button class="ib" id="cClose" aria-label="닫기">✕</button>
+    <h2>챗봇</h2>
+    <button class="ib" id="cKeyBtn" aria-label="API 키" style="font-size:13px">🔑</button>
+    <button class="ib" id="cNew" style="font-size:13px">새 대화</button>
+  </div>
+  <div class="ckey" id="cKey">
+    <div class="hint" style="margin:0">챗봇을 쓰려면 Anthropic API 키가 필요해요. 키는 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내져요. 키는 platform.claude.com의 API Keys에서 만들 수 있어요.</div>
+    <input type="password" id="cKeyIn" placeholder="sk-ant-..." autocomplete="off">
+    <div style="display:flex;gap:8px"><button class="btn ghost" id="cKeyDel" style="color:#d0453a">키 지우기</button><button class="btn primary" id="cKeySave">저장</button></div>
+  </div>
+  <div class="clist" id="cList"></div>
+  <div class="chips" id="cChips"><button type="button">오늘 일정</button><button type="button">내일 일정</button><button type="button">이번 주 일정</button><button type="button">오늘 플래너</button><button type="button">다음 주 일정</button></div>
+  <form class="cin" id="cForm" autocomplete="off">
+    <textarea id="cText" rows="1" placeholder="예: 금요일 저녁 7시에 약속 넣어줘"></textarea>
+    <button class="ib pri" id="cSend" type="submit">보내기</button>
+  </form>
 </div>
 <div class="lock show" id="login" style="z-index:110">
   <div style="font-size:42px;margin-bottom:8px">🗓️</div>
@@ -1112,6 +1146,7 @@
     const sheets=["xscrim","escrim","scrim","acctSheet","lockSheet"];
     for(const id of sheets){ const el=$(id); if(el && el.classList.contains("open")){ if(id==="scrim") closeForm(); else if(id==="escrim") closeEvent(); else if(id==="xscrim") closeExp(); else el.classList.remove("open"); return true; } }
     const lk=$("lock"); if(lk.classList.contains("show") && lockMode!=="unlock"){ hideLock(); return true; }
+    const cv=$("chatView"); if(cv.classList.contains("show")){ if($("cKey").style.display==="flex" && chatKey()) $("cKey").style.display="none"; else cv.classList.remove("show"); return true; }
     const pm=$("penMemo"); if(pm.classList.contains("show")){ if($("nEd").style.display==="flex") showList(); else pm.classList.remove("show"); return true; }
     return false;
   }
@@ -1400,6 +1435,145 @@
     const a=document.createElement("a"); a.href=URL.createObjectURL(f); a.download=pv.file.name; document.body.appendChild(a); a.click(); a.remove(); toast("파일을 내려받았어요");
   };
 
+  // ---------- 챗봇 (Claude Haiku) ----------
+  // API 키는 이 기기(localStorage)에만 저장. 대화는 앱을 닫으면 사라져요.
+  const CHAT_MODEL="claude-haiku-5-5", SDK_URL="https://esm.sh/@anthropic-ai/sdk@1.23.0";
+  const chatKey=()=>{ try{ return localStorage.getItem("naui-ai-key")||""; }catch(e){ return ""; } };
+  let chatMsgs=[], chatBusy=false, chatClient=null, chatClientKey="";
+  const toMin=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||"")); if(!m) return NaN; const v=+m[1]*60+ +m[2]; return (+m[2]<60&&v<=1440)?v:NaN; };
+  const isYmd=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(new Date(d+"T00:00"));
+  const tm=v=>v==null?null:(v===1440?"24:00":fmt(v));
+  const CHAT_TOOLS=[
+    { name:"get_schedule", description:"기간 안의 날짜별 일정을 가져와요. 매주 반복되는 할 일(weekly)과 날짜가 정해진 일정(event)을 모두 돌려줘요. 사용자가 일정·할 일·약속을 물으면 먼저 이걸 불러요.",
+      input_schema:{type:"object",properties:{start_date:{type:"string",description:"시작 날짜 YYYY-MM-DD"},end_date:{type:"string",description:"끝 날짜 YYYY-MM-DD (시작 포함 최대 62일)"}},required:["start_date","end_date"],additionalProperties:false} },
+    { name:"get_planner", description:"하루 플래너(그날의 할 일 체크리스트, 메모, D-day 문구)를 가져와요.",
+      input_schema:{type:"object",properties:{date:{type:"string",description:"YYYY-MM-DD"}},required:["date"],additionalProperties:false} },
+    { name:"add_event", description:"특정 날짜에 일정을 하나 추가해요. 시간이 없으면 하루 종일 일정이 돼요. 사용자가 추가해 달라고 분명히 말했을 때만 써요.",
+      input_schema:{type:"object",properties:{title:{type:"string",description:"일정 이름 (60자 이내)"},date:{type:"string",description:"YYYY-MM-DD"},start_time:{type:"string",description:"시작 HH:MM (하루 종일이면 생략)"},end_time:{type:"string",description:"종료 HH:MM (생략하면 시작 1시간 뒤)"},memo:{type:"string",description:"메모 (선택)"}},required:["title","date"],additionalProperties:false} },
+    { name:"add_planner_todo", description:"그날의 플래너에 할 일 한 줄을 추가해요. 사용자가 추가해 달라고 분명히 말했을 때만 써요.",
+      input_schema:{type:"object",properties:{date:{type:"string",description:"YYYY-MM-DD"},text:{type:"string",description:"할 일 (200자 이내)"},category:{type:"string",description:"분류 (12자 이내, 선택)"}},required:["date","text"],additionalProperties:false} }
+  ].map(t=>Object.assign(t,{eager_input_streaming:true}));
+  // 도구 입력 검사: 잘못되면 문자열(오류 내용)을 돌려줌
+  function chatCheck(name, a){
+    if(!a||typeof a!=="object") return "입력이 없어요";
+    const str=(k,req)=>{ if(a[k]==null) return req?k+" 값이 필요해요":""; return typeof a[k]==="string"?"":k+"는 문자열이어야 해요"; };
+    if(name==="get_schedule"){ if(!isYmd(a.start_date)||!isYmd(a.end_date)) return "날짜는 YYYY-MM-DD로 주세요";
+      const n=(new Date(a.end_date+"T00:00")-new Date(a.start_date+"T00:00"))/864e5; if(n<0||n>61) return "기간은 1~62일이어야 해요"; return ""; }
+    if(name==="get_planner") return isYmd(a.date)?"":"날짜는 YYYY-MM-DD로 주세요";
+    if(name==="add_event"){ const e=str("title",true)||str("start_time")||str("end_time")||str("memo"); if(e) return e;
+      if(!a.title.trim()) return "일정 이름이 비었어요"; if(!isYmd(a.date)) return "날짜는 YYYY-MM-DD로 주세요";
+      if(a.start_time!=null&&isNaN(toMin(a.start_time))) return "start_time은 HH:MM으로 주세요";
+      if(a.end_time!=null&&isNaN(toMin(a.end_time))) return "end_time은 HH:MM으로 주세요";
+      if(a.end_time!=null&&a.start_time==null) return "end_time만 있을 수는 없어요"; return ""; }
+    if(name==="add_planner_todo"){ const e=str("text",true)||str("category"); if(e) return e; if(!a.text.trim()) return "할 일이 비었어요"; return isYmd(a.date)?"":"날짜는 YYYY-MM-DD로 주세요"; }
+    return "모르는 도구예요";
+  }
+  async function chatRun(name, a){
+    if(name==="get_schedule"){
+      const out=[], d=new Date(a.start_date+"T00:00"), end=new Date(a.end_date+"T00:00");
+      for(; d<=end; d.setDate(d.getDate()+1)){
+        const k=ymd(d), wd=(d.getDay()+6)%7, items=[];
+        visTasks().filter(t=>t.day===wd).forEach(t=>items.push({kind:"weekly",title:t.title,start:tm(t.start),end:tm(t.end),memo:t.memo||undefined,done_this_week:(k>=weekKey&&k<pAdd(weekKey,7))?isDone(t):undefined}));
+        visEvents().filter(ev=>ev.date===k).forEach(ev=>items.push({kind:"event",title:ev.title,start:tm(ev.start),end:tm(ev.end),all_day:ev.start==null||undefined,memo:ev.memo||undefined}));
+        items.sort((x,y)=>(x.start||"")<(y.start||"")?-1:1);
+        out.push({date:k,weekday:DAYS[wd],items});
+      }
+      return out;
+    }
+    if(name==="get_planner"){
+      await pLoad(pYm(a.date)); const p=pDay(a.date);
+      return {date:a.date,todos:p.rows.filter(r=>(r.t||"").trim()&&!(hideOn()&&r.h)).map(r=>({text:r.t,category:r.c||undefined,done:!!r.done})),memo:p.memo||"",dday:p.dday||""};
+    }
+    if(name==="add_event"){
+      let s=null,en=null;
+      if(a.start_time!=null){ s=toMin(a.start_time); en=a.end_time!=null?toMin(a.end_time):Math.min(s+60,1440); if(en<=s) return {error:"종료 시간이 시작보다 늦어야 해요"}; }
+      const ev={id:uid(),title:a.title.trim().slice(0,60),date:a.date,start:s,end:en,color:COLORS[0],memo:(a.memo||"").trim().slice(0,300),dday:false,src:"month",hidden:false,rev:false};
+      state.events.push(ev); save(); render(); toast("챗봇이 일정을 추가했어요");
+      chatNote("📅 일정 추가: "+ev.date+" "+(s==null?"하루 종일":tm(s)+"–"+tm(en))+" "+ev.title);
+      return {ok:true};
+    }
+    if(name==="add_planner_todo"){
+      await pLoad(pYm(a.date)); const p=pDay(a.date);
+      p.rows.push({t:a.text.trim().slice(0,200),c:(a.category||"").trim().slice(0,12),done:false}); pSave(a.date);
+      if(view==="plan"&&pDate===a.date) renderPlanner(true); toast("챗봇이 플래너에 추가했어요");
+      chatNote("✅ 플래너 추가: "+a.date+" "+a.text.trim());
+      return {ok:true};
+    }
+    return {error:"모르는 도구"};
+  }
+  function chatSystem(){
+    const n=new Date();
+    return "너는 '나의 일상' 앱 안에 있는 개인 비서 챗봇이야. 항상 한국어로, 짧고 친근하게 답해. 마크다운 기호(**, #, 표)는 쓰지 말고 평범한 문장과 줄바꿈만 써.\n"
+      +"오늘은 "+todayKey+" ("+DAYS[(n.getDay()+6)%7]+"요일), 지금 시각은 "+fmt(n.getHours()*60+n.getMinutes())+"이야. 시간대는 한국 시간.\n"
+      +"사용자의 일정은 도구로 확인해. '내일', '다음 주' 같은 말은 오늘 날짜로 계산해. 주간 할 일(weekly)은 매주 같은 요일에 반복돼.\n"
+      +"일정이나 플래너 할 일 추가는 사용자가 분명히 부탁했을 때만 하고, 추가한 뒤엔 무엇을 언제로 넣었는지 한 줄로 알려줘. 수정이나 삭제는 할 수 없으니 앱에서 직접 하라고 안내해.";
+  }
+  function chatEl(cls, text){ const el=document.createElement("div"); el.className=cls; el.textContent=text; $("cList").appendChild(el); $("cList").scrollTop=$("cList").scrollHeight; return el; }
+  const chatNote=(t,bad)=>chatEl("cnote"+(bad?" bad":""),t);
+  function chatShowKey(show){ $("cKey").style.display=show?"flex":"none"; $("cKeyIn").value=""; if(show) setTimeout(()=>$("cKeyIn").focus(),50); }
+  function chatEmpty(){ $("cList").innerHTML=""; chatNote("일정을 물어보거나 추가해 달라고 해 보세요.\n예: 이번 주 일정 알려줘 · 금요일 저녁 7시에 저녁 약속 넣어줘"); }
+  async function chatGetClient(){
+    const key=chatKey(); if(chatClient&&chatClientKey===key) return chatClient;
+    const mod=window.__mockAnthropic||await import(SDK_URL); const Anthropic=mod.default||mod.Anthropic;
+    chatClient=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true}); chatClientKey=key; return chatClient;
+  }
+  function chatErr(e){
+    const st=e&&e.status;
+    if(st===401) return "API 키가 올바르지 않아요. 🔑 버튼으로 다시 넣어 주세요.";
+    if(st===403) return "이 API 키로는 쓸 수 없어요 (권한 없음).";
+    if(st===429) return "요청이 너무 많거나 크레딧이 부족해요. 잠시 뒤 다시 해 보세요.";
+    if(st===529||st>=500) return "Claude 서버가 바빠요. 잠시 뒤 다시 해 보세요.";
+    if(!navigator.onLine) return "인터넷 연결을 확인해 주세요.";
+    return "오류: "+((e&&e.message)||e);
+  }
+  async function chatSend(text){
+    if(chatBusy) return; if(!chatKey()){ chatShowKey(true); return; }
+    chatBusy=true; $("cSend").disabled=true;
+    chatEl("cmsg me",text); chatMsgs.push({role:"user",content:text});
+    const base=chatMsgs.length-1;
+    try{
+      const client=await chatGetClient();
+      for(let round=0; round<8; round++){
+        const bubble=chatEl("cmsg bot wait","…"); let got="";
+        let msg;
+        try{
+          const stream=client.messages.stream({ model:CHAT_MODEL, max_tokens:16000, system:chatSystem(), tools:CHAT_TOOLS, messages:chatMsgs,
+            output_config:{effort:"low"} });
+          stream.on("text",t=>{ got+=t; bubble.classList.remove("wait"); bubble.textContent=got; $("cList").scrollTop=$("cList").scrollHeight; });
+          msg=await stream.finalMessage();
+        }catch(e){ if(e instanceof SyntaxError){ bubble.remove(); continue; } throw e; }
+        if(!got.trim()) bubble.remove();
+        chatMsgs.push({role:"assistant",content:msg.content});
+        if(msg.stop_reason==="refusal"){ chatNote("이 요청에는 답할 수 없어요.",true); break; }
+        if(msg.stop_reason==="max_tokens"){ chatNote("답이 너무 길어 중간에 끊겼어요.",true); break; }
+        if(msg.stop_reason!=="tool_use") break;
+        const results=[];
+        for(const b of msg.content){ if(b.type!=="tool_use") continue;
+          const bad=chatCheck(b.name,b.input);
+          if(bad){ results.push({type:"tool_result",tool_use_id:b.id,is_error:true,content:bad}); continue; }
+          try{ results.push({type:"tool_result",tool_use_id:b.id,content:JSON.stringify(await chatRun(b.name,b.input))}); }
+          catch(e){ results.push({type:"tool_result",tool_use_id:b.id,is_error:true,content:"실행 실패: "+e.message}); }
+        }
+        chatMsgs.push({role:"user",content:results});
+      }
+    }catch(e){
+      $("cList").querySelectorAll(".cmsg.bot.wait").forEach(x=>x.remove());
+      chatNote(chatErr(e),true); chatMsgs.length=base; // 실패한 질문은 대화 기록에서 빼요
+      if(e&&e.status===401) chatShowKey(true);
+    }
+    chatBusy=false; $("cSend").disabled=false;
+  }
+  $("chatBtn").onclick=()=>{ $("chatView").classList.add("show"); if(!$("cList").children.length) chatEmpty(); chatShowKey(!chatKey()); if(chatKey()) setTimeout(()=>$("cText").focus(),50); };
+  $("cClose").onclick=()=>$("chatView").classList.remove("show");
+  $("cNew").onclick=()=>{ if(chatBusy) return; chatMsgs=[]; chatEmpty(); };
+  $("cChips").onclick=e=>{ const b=e.target.closest("button"); if(b&&!chatBusy) chatSend(b.textContent); };
+  $("cKeyBtn").onclick=()=>chatShowKey($("cKey").style.display!=="flex");
+  $("cKeySave").onclick=()=>{ const k=$("cKeyIn").value.trim(); if(!k){ toast("키를 입력해 주세요"); return; } try{ localStorage.setItem("naui-ai-key",k); }catch(e){} chatShowKey(false); toast("키를 이 기기에 저장했어요"); $("cText").focus(); };
+  $("cKeyDel").onclick=()=>{ try{ localStorage.removeItem("naui-ai-key"); }catch(e){} chatClient=null; $("cKeyIn").value=""; toast("키를 지웠어요"); };
+  $("cForm").onsubmit=e=>{ e.preventDefault(); const t=$("cText").value.trim(); if(!t) return; $("cText").value=""; $("cText").style.height=""; chatSend(t); };
+  $("cText").addEventListener("input",()=>autoGrow($("cText")));
+  $("cText").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){ e.preventDefault(); $("cForm").requestSubmit(); } });
+
   updOwnTabs();
   [["fhide","frev"],["ehide","erev"]].forEach(([h,r])=>{ $(h).addEventListener("change",()=>{ if($(h).checked) $(r).checked=false; }); $(r).addEventListener("change",()=>{ if($(r).checked) $(h).checked=false; }); });
   render();
@@ -1464,7 +1638,7 @@
   if(fb){
     ui.onLogin=async()=>{ document.getElementById("loginMsg").textContent="로그인 중…"; try{ await fb.login(); }catch(e){ document.getElementById("loginMsg").textContent="로그인 실패: "+(e.code||e.message); } };
     ui.onLogout=async()=>{
-      try{ ["weekly-timetable-v1","naui-ilsang-notes-v1","naui-local-mode"].forEach(k=>localStorage.removeItem(k)); }catch(e){}
+      try{ ["weekly-timetable-v1","naui-ilsang-notes-v1","naui-local-mode","naui-ai-key"].forEach(k=>localStorage.removeItem(k)); }catch(e){}
       try{ await fb.logout(); }catch(e){} location.reload();
     };
     fb.redirect && fb.redirect();
