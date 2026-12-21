@@ -184,8 +184,6 @@
   .cnote{align-self:center;font-size:12px;color:var(--muted);text-align:center;padding:2px 8px;white-space:pre-wrap}
   .cnote.bad{color:#d0453a}
   .cmsg.bot.wait{color:var(--muted)}
-  .ckey{padding:8px 16px;display:none;flex-direction:column;gap:10px}
-  .ckey input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
   .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 12px 0;scrollbar-width:none}
   .chips button{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:16px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
   .ddrow{display:flex!important;align-items:center;gap:10px;margin:14px 0 0!important;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)!important;font-size:14px!important;cursor:pointer}
@@ -307,7 +305,7 @@
       <button id="vMavs" class="own" style="display:none">댈러스</button>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.7</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.8</span></span></div>
 </header>
 <main><div class="strip" id="strip"></div><div class="board" id="board"></div><div id="below"></div></main>
 <button class="fab" id="fab" aria-label="할 일 추가">+</button>
@@ -420,13 +418,7 @@
   <div class="mbar">
     <button class="ib" id="cClose" aria-label="닫기">✕</button>
     <h2>챗봇</h2>
-    <button class="ib" id="cKeyBtn" aria-label="API 키" style="font-size:13px">🔑</button>
     <button class="ib" id="cNew" style="font-size:13px">새 대화</button>
-  </div>
-  <div class="ckey" id="cKey">
-    <div class="hint" style="margin:0">챗봇을 쓰려면 Anthropic API 키가 필요해요. 키는 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내져요. 키는 platform.claude.com의 API Keys에서 만들 수 있어요.</div>
-    <input type="password" id="cKeyIn" placeholder="sk-ant-..." autocomplete="off">
-    <div style="display:flex;gap:8px"><button class="btn ghost" id="cKeyDel" style="color:#d0453a">키 지우기</button><button class="btn primary" id="cKeySave">저장</button></div>
   </div>
   <div class="clist" id="cList"></div>
   <div class="chips" id="cChips"><button type="button">오늘 일정</button><button type="button">내일 일정</button><button type="button">이번 주 일정</button><button type="button">오늘 플래너</button><button type="button">다음 주 일정</button></div>
@@ -456,6 +448,13 @@
     <div class="sset" id="pushSet" style="display:none">
       <div class="shd">알림</div>
       <div class="srow"><div><b>☀️ 아침 알림</b><small id="pushState">매일 오전 8시에 오늘·내일 일정을 알려줘요</small></div><button type="button" class="tgl" id="pushTgl" role="switch"><i></i></button></div>
+    </div>
+    <div class="sset" id="aiSet" style="display:none">
+      <div class="shd">챗봇</div>
+      <div class="srow"><div><b>Anthropic API 키</b><small id="aiState">없음</small></div></div>
+      <div class="hint" style="margin:8px 0">💬 챗봇에 쓰여요. 키는 이 기기에만 저장되고 대화할 때 Anthropic으로만 보내져요.</div>
+      <input type="password" id="cKeyIn" placeholder="sk-ant-..." autocomplete="off" style="width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)">
+      <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn ghost" id="cKeyDel" style="color:#d0453a">키 지우기</button><button type="button" class="btn primary" id="cKeySave">저장</button></div>
     </div>
     <div class="sset">
       <div class="shd">계정·백업</div>
@@ -536,7 +535,7 @@
     const t=document.getElementById("vTax"), m=document.getElementById("vMavs");
     if(t) t.style.display=isOwner?"":"none";
     if(m) m.style.display=(isOwner&&!state.hideNba)?"":"none";
-    const c=document.getElementById("chatBtn"); if(c) c.style.display=isOwner?"":"none"; // 챗봇은 주인만
+    const c=document.getElementById("chatBtn"); if(c) c.style.display=isOwner?"":"none"; const ai=document.getElementById("aiSet"); if(ai) ai.style.display=isOwner?"":"none"; // 챗봇은 주인만
   }
   // 숨기기(state.hideNba)를 켜면 NBA 경기와 '숨김' 표시한 항목을 감춰요
   const hideOn = () => isOwner && !!state.hideNba; // 숨기기는 주인 계정에서만
@@ -1105,7 +1104,7 @@
   $("localMode").onclick=()=>{ try{localStorage.setItem("naui-local-mode","1");}catch(e){} applyOwner(false); window.appUI.hideLogin(); window.appUI.setAccount("로그인 안 함 · 이 기기에만 저장돼요"); setSync("이 기기에 저장"); $("logoutBtn").textContent="구글 계정으로 로그인"; };
   // ⚙️ 한 번: 일반 설정 · 빠르게 두 번: 숨기기 스위치와 숨김 표시 칸이 보임 (앱을 닫으면 다시 감춰짐)
   let setTapAt=0, setTapTimer=null;
-  function openSettings(){ updNbaBtn(); updateLockBtn(); refreshPush(); $("acctSheet").classList.add("open"); }
+  function openSettings(){ chatKeyState(); updNbaBtn(); updateLockBtn(); refreshPush(); $("acctSheet").classList.add("open"); }
   $("setBtn").onclick=()=>{
     const now=Date.now();
     if(now-setTapAt<400 && isOwner){ clearTimeout(setTapTimer); setTapAt=0; document.body.classList.add("secret"); openSettings(); return; }
@@ -1148,7 +1147,7 @@
     const sheets=["xscrim","escrim","scrim","acctSheet","lockSheet"];
     for(const id of sheets){ const el=$(id); if(el && el.classList.contains("open")){ if(id==="scrim") closeForm(); else if(id==="escrim") closeEvent(); else if(id==="xscrim") closeExp(); else el.classList.remove("open"); return true; } }
     const lk=$("lock"); if(lk.classList.contains("show") && lockMode!=="unlock"){ hideLock(); return true; }
-    const cv=$("chatView"); if(cv.classList.contains("show")){ if($("cKey").style.display==="flex" && chatKey()) $("cKey").style.display="none"; else cv.classList.remove("show"); return true; }
+    const cv=$("chatView"); if(cv.classList.contains("show")){ cv.classList.remove("show"); return true; }
     const pm=$("penMemo"); if(pm.classList.contains("show")){ if($("nEd").style.display==="flex") showList(); else pm.classList.remove("show"); return true; }
     return false;
   }
@@ -1512,7 +1511,9 @@
   }
   function chatEl(cls, text){ const el=document.createElement("div"); el.className=cls; el.textContent=text; $("cList").appendChild(el); $("cList").scrollTop=$("cList").scrollHeight; return el; }
   const chatNote=(t,bad)=>chatEl("cnote"+(bad?" bad":""),t);
-  function chatShowKey(show){ $("cKey").style.display=show?"flex":"none"; $("cKeyIn").value=""; if(show) setTimeout(()=>$("cKeyIn").focus(),50); }
+  function chatKeyState(){ const k=chatKey(); $("aiState").textContent=k?"저장됨 · "+k.slice(0,7)+"…"+k.slice(-4):"없음 · 키를 넣어야 챗봇을 쓸 수 있어요"; $("cKeyIn").value=""; }
+  // 키가 없거나 틀리면 설정 화면의 키 칸으로 보내요
+  function chatShowKey(){ $("chatView").classList.remove("show"); openSettings(); setTimeout(()=>{ $("aiSet").scrollIntoView({block:"center"}); $("cKeyIn").focus(); },80); }
   function chatEmpty(){ $("cList").innerHTML=""; chatNote("일정을 물어보거나 추가해 달라고 해 보세요.\n예: 이번 주 일정 알려줘 · 금요일 저녁 7시에 저녁 약속 넣어줘"); }
   async function chatGetClient(){
     const key=chatKey(); if(chatClient&&chatClientKey===key) return chatClient;
@@ -1521,7 +1522,7 @@
   }
   function chatErr(e){
     const st=e&&e.status;
-    if(st===401) return "API 키가 올바르지 않아요. 🔑 버튼으로 다시 넣어 주세요.";
+    if(st===401) return "API 키가 올바르지 않아요. 설정 ⚙️ > 챗봇에서 다시 넣어 주세요.";
     if(st===403) return "이 API 키로는 쓸 수 없어요 (권한 없음).";
     if(st===429) return "요청이 너무 많거나 크레딧이 부족해요. 잠시 뒤 다시 해 보세요.";
     if(st===529||st>=500) return "Claude 서버가 바빠요. 잠시 뒤 다시 해 보세요.";
@@ -1529,7 +1530,7 @@
     return "오류: "+((e&&e.message)||e);
   }
   async function chatSend(text){
-    if(chatBusy) return; if(!chatKey()){ chatShowKey(true); return; }
+    if(chatBusy) return; if(!chatKey()){ toast("설정에서 API 키를 먼저 넣어 주세요",2000); chatShowKey(); return; }
     chatBusy=true; $("cSend").disabled=true;
     chatEl("cmsg me",text); chatMsgs.push({role:"user",content:text});
     const base=chatMsgs.length-1;
@@ -1561,17 +1562,16 @@
     }catch(e){
       $("cList").querySelectorAll(".cmsg.bot.wait").forEach(x=>x.remove());
       chatNote(chatErr(e),true); chatMsgs.length=base; // 실패한 질문은 대화 기록에서 빼요
-      if(e&&e.status===401) chatShowKey(true);
+      if(e&&e.status===401) setTimeout(chatShowKey,1200);
     }
     chatBusy=false; $("cSend").disabled=false;
   }
-  $("chatBtn").onclick=()=>{ $("chatView").classList.add("show"); if(!$("cList").children.length) chatEmpty(); chatShowKey(!chatKey()); if(chatKey()) setTimeout(()=>$("cText").focus(),50); };
+  $("chatBtn").onclick=()=>{ $("chatView").classList.add("show"); if(!$("cList").children.length) chatEmpty(); if(!chatKey()){ toast("설정에서 API 키를 먼저 넣어 주세요",2000); chatShowKey(); return; } setTimeout(()=>$("cText").focus(),50); };
   $("cClose").onclick=()=>$("chatView").classList.remove("show");
   $("cNew").onclick=()=>{ if(chatBusy) return; chatMsgs=[]; chatEmpty(); };
   $("cChips").onclick=e=>{ const b=e.target.closest("button"); if(b&&!chatBusy) chatSend(b.textContent); };
-  $("cKeyBtn").onclick=()=>chatShowKey($("cKey").style.display!=="flex");
-  $("cKeySave").onclick=()=>{ const k=$("cKeyIn").value.trim(); if(!k){ toast("키를 입력해 주세요"); return; } try{ localStorage.setItem("naui-ai-key",k); }catch(e){} chatShowKey(false); toast("키를 이 기기에 저장했어요"); $("cText").focus(); };
-  $("cKeyDel").onclick=()=>{ try{ localStorage.removeItem("naui-ai-key"); }catch(e){} chatClient=null; $("cKeyIn").value=""; toast("키를 지웠어요"); };
+  $("cKeySave").onclick=()=>{ const k=$("cKeyIn").value.trim(); if(!k){ toast("키를 입력해 주세요"); return; } try{ localStorage.setItem("naui-ai-key",k); }catch(e){} chatKeyState(); toast("키를 이 기기에 저장했어요"); };
+  $("cKeyDel").onclick=()=>{ try{ localStorage.removeItem("naui-ai-key"); }catch(e){} chatClient=null; chatKeyState(); toast("키를 지웠어요"); };
   $("cForm").onsubmit=e=>{ e.preventDefault(); const t=$("cText").value.trim(); if(!t) return; $("cText").value=""; $("cText").style.height=""; chatSend(t); };
   $("cText").addEventListener("input",()=>autoGrow($("cText")));
   $("cText").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){ e.preventDefault(); $("cForm").requestSubmit(); } });
