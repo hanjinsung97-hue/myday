@@ -404,6 +404,7 @@
     <div id="aRateW"><label for="arate" id="arateL">수익률 (%)</label>
     <div class="row"><button type="button" class="sgn" id="asgn" aria-label="부호 바꾸기">±</button><input type="text" id="arate" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
     <div id="aCurW"><label for="acur">현재 입금액 (원)</label><input type="text" id="acur" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+    <div id="aStartW"><label for="astart">가입일 (만기일 계산용)</label><input type="date" id="astart"></div>
     <div id="aMonW"><label for="amon" id="amonL">기간 (개월)</label><input type="text" id="amon" inputmode="numeric" placeholder="12" autocomplete="off"></div>
     <label for="amemo">비고</label>
     <textarea id="amemo" placeholder="선택 사항" maxlength="300"></textarea>
@@ -1166,11 +1167,21 @@
     const tx=a.taxFree?0:TAX; // 비과세면 세금 0
     if(a.type==="other") return {value:Math.round(amt)};
     if(a.type==="stock"){ const value=amt*(1+r/100); return {value:Math.round(value), profit:Math.round(value-amt)}; }
-    if(a.type==="deposit"){ const it=amt*r/100*n/12; return {principal:amt, interest:Math.round(it), payout:Math.round(amt+it), payoutAfterTax:Math.round(amt+it*(1-tx))}; }
+    const mat=assetMaturity(a), mx=mat?{maturity_date:mat.date,days_left:mat.days_left}:{};
+    if(a.type==="deposit"){ const it=amt*r/100*n/12; return {...mx, principal:amt, interest:Math.round(it), payout:Math.round(amt+it), payoutAfterTax:Math.round(amt+it*(1-tx))}; }
     // 적금(단리): 매월 넣은 돈마다 남은 개월 수만큼 이자 → 월납입 × 연이율/12 × n(n+1)/2
     const principal=amt*n, it=amt*(r/100/12)*n*(n+1)/2, cur=+a.current||0;
-    return {principal, interest:Math.round(it), payout:Math.round(principal+it), payoutAfterTax:Math.round(principal+it*(1-tx)), current:cur, progress:principal?Math.min(100,Math.round(cur/principal*100)):0, paidMonths:amt?Math.floor(cur/amt):0};
+    return {...mx, principal, interest:Math.round(it), payout:Math.round(principal+it), payoutAfterTax:Math.round(principal+it*(1-tx)), current:cur, progress:principal?Math.min(100,Math.round(cur/principal*100)):0, paidMonths:amt?Math.floor(cur/amt):0};
   }
+  // 만기일 = 가입일 + 기간(개월). 말일 가입이면 그달 말일로 맞춰요 (예: 1/31 + 1개월 → 2/28)
+  function assetMaturity(a){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(a.start||"")||!(+a.months>0)) return null;
+    const [y,m,d]=a.start.split("-").map(Number), t=new Date(y,m-1+(+a.months),1), last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();
+    t.setDate(Math.min(d,last)); const k=ymd(t);
+    return {date:k, days_left:Math.round((new Date(k+"T00:00")-new Date(todayKey+"T00:00"))/864e5)};
+  }
+  const ddTxt=n=>n>0?"D-"+n:n===0?"D-DAY":"만기 지남";
+  const matTxt=a=>{ const m=assetMaturity(a); return m?`<small style="display:block">만기 ${m.date.slice(2).replace(/-/g,".")} · ${ddTxt(m.days_left)}</small>`:""; };
   const visAssets=()=>(state.assets||[]).filter(a=>!(hideOn()&&a.hidden));
   function assetTotals(list){
     const t={stock:0,stockCost:0,deposit:0,saving:0,other:0,maturity:0};
@@ -1199,8 +1210,8 @@
         const note=a.memo?" · "+esc(a.memo):"", tag=a.hidden?'<span class="htag">숨김</span>':"";
         if(type==="stock") r.innerHTML=`<div class="an"><b>${tag}${esc(a.name)}</b><small>투자 ${won(a.amount)}${note}</small></div><div class="av"><b>${won(c.value)}</b><small class="${a.rate>0?"gain":a.rate<0?"loss":""}">${pct(+a.rate||0)} (${c.profit>0?"+":""}${won(c.profit)})</small></div>`;
         else if(type==="other") r.innerHTML=`<div class="an"><b>${tag}${esc(a.name)}</b><small>${a.memo?esc(a.memo):"&nbsp;"}</small></div><div class="av"><b>${won(c.value)}</b></div>`;
-        else if(type==="deposit") r.innerHTML=`<div class="an"><b>${tag}${esc(a.name)}</b><small>${won(a.amount)} · 연 ${+a.rate||0}% · ${+a.months||0}개월${note}</small></div><div class="av"><b>${won(c.payout)}</b><small>${a.taxFree?"비과세":"세후 "+won(c.payoutAfterTax)}</small></div>`;
-        else r.innerHTML=`<div class="an"><b>${tag}${esc(a.name)}</b><small>월 ${won(a.amount)} · 연 ${+a.rate||0}% · ${+a.months||0}개월 · 현재 ${won(c.current)} (${c.progress}%)${note}</small></div><div class="av"><b>${won(c.payout)}</b><small>${a.taxFree?"비과세":"세후 "+won(c.payoutAfterTax)}</small></div>`;
+        else if(type==="deposit") r.innerHTML=`<div class="an"><b>${tag}${esc(a.name)}</b><small>${won(a.amount)} · 연 ${+a.rate||0}% · ${+a.months||0}개월${note}</small></div><div class="av"><b>${won(c.payout)}</b><small>${a.taxFree?"비과세":"세후 "+won(c.payoutAfterTax)}</small>${matTxt(a)}</div>`;
+        else r.innerHTML=`<div class="an"><b>${tag}${esc(a.name)}</b><small>월 ${won(a.amount)} · 연 ${+a.rate||0}% · ${+a.months||0}개월 · 현재 ${won(c.current)} (${c.progress}%)${note}</small></div><div class="av"><b>${won(c.payout)}</b><small>${a.taxFree?"비과세":"세후 "+won(c.payoutAfterTax)}</small>${matTxt(a)}</div>`;
         r.onclick=()=>openAsset(a); card.appendChild(r); });
       const add=document.createElement("div"); add.className="xrow"; add.style.cssText="justify-content:center;color:var(--accent);font-size:14px";
       add.textContent=`＋ ${ATYPE[type]} 추가`; add.onclick=()=>openAsset(null,type); card.appendChild(add);
@@ -1213,7 +1224,7 @@
   const commaIn=id=>{ const el=$(id); const d=el.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,""); el.value=d?(+d).toLocaleString("ko-KR"):""; };
   const rateVal=()=>{ const v=$("arate").value.replace(/[^0-9.\-]/g,""); const n=parseFloat(v); return isNaN(n)?0:n; };
   function assetForm(){ // 화면 입력값 → 자산 객체
-    return {type:aType,name:$("aname").value.trim(),amount:numOnly($("aamt").value),rate:aType==="other"?0:rateVal(),months:(aType==="stock"||aType==="other")?0:numOnly($("amon").value),taxFree:(aType==="deposit"||aType==="saving")&&$("afree").checked,current:aType==="saving"?numOnly($("acur").value):0,memo:$("amemo").value.trim(),hidden:$("ahide").checked};
+    return {type:aType,name:$("aname").value.trim(),amount:numOnly($("aamt").value),rate:aType==="other"?0:rateVal(),months:(aType==="stock"||aType==="other")?0:numOnly($("amon").value),taxFree:(aType==="deposit"||aType==="saving")&&$("afree").checked,current:aType==="saving"?numOnly($("acur").value):0,start:(aType==="deposit"||aType==="saving")?$("astart").value:"",memo:$("amemo").value.trim(),hidden:$("ahide").checked};
   }
   function assetPreview(){
     const a=assetForm(), c=assetCalc(a), el=$("aprev");
@@ -1222,6 +1233,7 @@
     else if(a.type==="stock") el.innerHTML=`현재 금액 <b>${won(c.value)}</b><br><span class="${c.profit>0?"gain":c.profit<0?"loss":""}">손익 ${c.profit>0?"+":""}${won(c.profit)} (${pct(a.rate)})</span>`;
     else if(!a.months) el.innerHTML="기간을 넣으면 예상 수령액을 계산해요.";
     else el.innerHTML=`예상 수령액 (세전) <b>${won(c.payout)}</b><br>원금 ${won(c.principal)} + 이자 ${won(c.interest)}<br>${a.taxFree?"비과세라 세금 없이 그대로 받아요":`세후 (15.4% 공제) <b>${won(c.payoutAfterTax)}</b>`}`
+      +(c.maturity_date?`<br>만기일 <b>${c.maturity_date}</b> (${ddTxt(c.days_left)})`:"<br>가입일을 넣으면 만기일도 보여줘요")
       +(a.type==="saving"&&a.current?`<br>현재 ${won(c.current)} 입금 · ${c.progress}% (${c.paidMonths}/${a.months}개월)`:"");
   }
   function setAType(t){
@@ -1231,7 +1243,7 @@
     $("aRateW").style.display=t==="other"?"none":""; $("aFreeW").style.display=(t==="deposit"||t==="saving")?"":"none";
     $("arateL").textContent=t==="stock"?"수익률 (%)":"연 이율 (%)";
     $("asgn").style.display=t==="stock"?"":"none";
-    $("aCurW").style.display=t==="saving"?"":"none"; $("aMonW").style.display=(t==="stock"||t==="other")?"none":"";
+    $("aCurW").style.display=t==="saving"?"":"none"; $("aMonW").style.display=(t==="stock"||t==="other")?"none":""; $("aStartW").style.display=(t==="deposit"||t==="saving")?"":"none";
     $("amonL").textContent=t==="deposit"?"예금 기간 (개월)":"입금 기간 (개월)";
     assetPreview();
   }
@@ -1241,14 +1253,14 @@
     $("aTitle").textContent=a?"자산 수정":"자산 추가";
     $("aname").value=a?a.name:""; $("aamt").value=a&&a.amount?(+a.amount).toLocaleString("ko-KR"):"";
     $("arate").value=a&&a.rate?String(a.rate):""; $("amon").value=a&&a.months?String(a.months):"";
-    $("acur").value=a&&a.current?(+a.current).toLocaleString("ko-KR"):""; $("amemo").value=a?a.memo||"":""; $("ahide").checked=!!(a&&a.hidden); $("afree").checked=!!(a&&a.taxFree);
+    $("acur").value=a&&a.current?(+a.current).toLocaleString("ko-KR"):""; $("amemo").value=a?a.memo||"":""; $("ahide").checked=!!(a&&a.hidden); $("afree").checked=!!(a&&a.taxFree); $("astart").value=a?(a.start||""):todayKey;
     $("aType").style.display=a?"none":"flex"; // 종류는 처음 만들 때만 골라요
     $("adel").style.display=a?"":"none"; setAType(a?a.type:(type||"stock"));
     $("ascrim").classList.add("open"); if(!a) setTimeout(()=>$("aname").focus(),50);
   }
   function closeAsset(){ $("ascrim").classList.remove("open"); aEditing=null; }
   ["aamt","acur"].forEach(id=>$(id).addEventListener("input",()=>{ commaIn(id); assetPreview(); }));
-  ["arate","amon"].forEach(id=>$(id).addEventListener("input",assetPreview)); $("afree").addEventListener("change",assetPreview);
+  ["arate","amon"].forEach(id=>$(id).addEventListener("input",assetPreview)); $("afree").addEventListener("change",assetPreview); $("astart").addEventListener("change",assetPreview);
   $("asgn").onclick=()=>{ const v=$("arate").value.trim(); $("arate").value=v.startsWith("-")?v.slice(1):"-"+(v||""); assetPreview(); };
   $("asave").onclick=()=>{ try{
     const a=assetForm();
@@ -1637,9 +1649,9 @@
     { name:"get_assets", description:"자산관리 탭의 자산 목록과 합계를 가져와요. 주식(현재 금액·손익), 예금·적금(예상 수령액 세전·세후, 비과세면 세후=세전), 기타자산(금액)이 자동 계산돼 있어요. 자산·주식·예금·적금·돈을 물으면 이걸 불러요.",
       input_schema:{type:"object",properties:{},additionalProperties:false} },
     { name:"add_asset", description:"자산을 하나 추가해요. stock: amount=투자 금액, rate=수익률(%, 음수 가능). deposit: amount=입금액, rate=연 이율(%), months=예금 기간(개월). saving: amount=매월 입금액, rate=연 이율(%), months=입금 기간(개월), current=현재까지 입금액. 예금·적금은 tax_free:true면 비과세. other(기타자산): name과 amount만 쓰고 rate는 생략. 사용자가 추가해 달라고 분명히 말했을 때만 써요.",
-      input_schema:{type:"object",properties:{type:{type:"string",enum:["stock","deposit","saving","other"]},name:{type:"string",description:"종목명/상품명 (40자 이내)"},amount:{type:"number",description:"원 단위"},rate:{type:"number",description:"%"},months:{type:"integer"},current:{type:"number",description:"원 단위 (적금만)"},tax_free:{type:"boolean",description:"비과세 (예금·적금만)"},memo:{type:"string",description:"비고 (선택)"}},required:["type","name","amount"],additionalProperties:false} },
+      input_schema:{type:"object",properties:{type:{type:"string",enum:["stock","deposit","saving","other"]},name:{type:"string",description:"종목명/상품명 (40자 이내)"},amount:{type:"number",description:"원 단위"},rate:{type:"number",description:"%"},months:{type:"integer"},current:{type:"number",description:"원 단위 (적금만)"},tax_free:{type:"boolean",description:"비과세 (예금·적금만)"},start_date:{type:"string",description:"가입일 YYYY-MM-DD (예금·적금만, 만기일 계산용)"},memo:{type:"string",description:"비고 (선택)"}},required:["type","name","amount"],additionalProperties:false} },
     { name:"update_asset", description:"자산 하나를 고쳐요. 먼저 get_assets로 id를 찾아요. 바꿀 항목만 넣어요 (필드 뜻은 add_asset과 같아요). hidden:true면 숨김 표시. 사용자가 고쳐 달라고 분명히 말했을 때만 써요.",
-      input_schema:{type:"object",properties:{id:{type:"string"},name:{type:"string"},amount:{type:"number"},rate:{type:"number"},months:{type:"integer"},current:{type:"number"},tax_free:{type:"boolean"},memo:{type:"string"},hidden:{type:"boolean"}},required:["id"],additionalProperties:false} }
+      input_schema:{type:"object",properties:{id:{type:"string"},name:{type:"string"},amount:{type:"number"},rate:{type:"number"},months:{type:"integer"},current:{type:"number"},tax_free:{type:"boolean"},start_date:{type:"string",description:"YYYY-MM-DD"},memo:{type:"string"},hidden:{type:"boolean"}},required:["id"],additionalProperties:false} }
   ].map(t=>Object.assign(t,{eager_input_streaming:true}));
   // 도구 입력 검사: 잘못되면 문자열(오류 내용)을 돌려줌
   function chatCheck(name, a){
@@ -1670,6 +1682,7 @@
       if(name==="add_asset"&&a.amount==null) return "amount가 필요해요";
       if(name==="add_asset"&&a.type!=="other"&&a.rate==null) return "rate가 필요해요";
       if(a.tax_free!=null&&typeof a.tax_free!=="boolean") return "tax_free는 true/false예요";
+      if(a.start_date!=null&&!isYmd(a.start_date)) return "start_date는 YYYY-MM-DD로 주세요";
       if(a.amount!=null&&a.amount<=0) return "amount는 0보다 커야 해요";
       if(a.months!=null&&(a.months<1||a.months>600||!Number.isInteger(a.months))) return "months는 1~600 사이 정수예요";
       if(a.current!=null&&a.current<0) return "current는 0 이상이에요";
@@ -1742,10 +1755,10 @@
     if(name==="get_assets"){
       const list=visAssets(), t=assetTotals(list);
       return {totals:{current_total:t.total,stock_value:t.stock,stock_cost:t.stockCost,stock_profit:t.stock-t.stockCost,deposit_principal:t.deposit,saving_deposited:t.saving,other:t.other,maturity_payout_pretax:t.maturity},
-        items:list.map(x=>Object.assign({id:x.id,type:x.type,name:x.name,amount:x.amount,rate:x.type==="other"?undefined:x.rate,months:(x.type==="stock"||x.type==="other")?undefined:x.months,tax_free:x.taxFree||undefined,current:x.type==="saving"?x.current:undefined,memo:x.memo||undefined,hidden:x.hidden||undefined},assetCalc(x)))};
+        items:list.map(x=>Object.assign({id:x.id,type:x.type,name:x.name,amount:x.amount,rate:x.type==="other"?undefined:x.rate,months:(x.type==="stock"||x.type==="other")?undefined:x.months,tax_free:x.taxFree||undefined,start_date:x.start||undefined,current:x.type==="saving"?x.current:undefined,memo:x.memo||undefined,hidden:x.hidden||undefined},assetCalc(x)))};
     }
     if(name==="add_asset"){
-      const x={id:uid(),type:a.type,name:a.name.trim().slice(0,40),amount:Math.round(a.amount),rate:a.type==="other"?0:a.rate,months:(a.type==="stock"||a.type==="other")?0:a.months,taxFree:(a.type==="deposit"||a.type==="saving")&&!!a.tax_free,current:a.type==="saving"?Math.round(a.current||0):0,memo:(a.memo||"").trim().slice(0,300),hidden:false};
+      const x={id:uid(),type:a.type,name:a.name.trim().slice(0,40),amount:Math.round(a.amount),rate:a.type==="other"?0:a.rate,months:(a.type==="stock"||a.type==="other")?0:a.months,taxFree:(a.type==="deposit"||a.type==="saving")&&!!a.tax_free,start:(a.type==="deposit"||a.type==="saving")?(a.start_date||todayKey):"",current:a.type==="saving"?Math.round(a.current||0):0,memo:(a.memo||"").trim().slice(0,300),hidden:false};
       if(!state.assets) state.assets=[]; state.assets.push(x); save(); render(); toast("챗봇이 자산을 추가했어요");
       chatNote("💰 자산 추가: ["+ATYPE[x.type]+"] "+x.name+" "+won(x.amount));
       return {ok:true,id:x.id,calc:assetCalc(x)};
@@ -1759,11 +1772,12 @@
       if(a.rate!=null&&x.type!=="other") n.rate=a.rate;
       if(a.months!=null&&(x.type==="deposit"||x.type==="saving")) n.months=a.months;
       if(a.tax_free!=null&&(x.type==="deposit"||x.type==="saving")) n.taxFree=a.tax_free;
+      if(a.start_date!=null&&(x.type==="deposit"||x.type==="saving")) n.start=a.start_date;
       if(a.current!=null&&x.type==="saving") n.current=Math.round(a.current);
       if(a.memo!=null) n.memo=a.memo.trim().slice(0,300);
       if(a.hidden!=null) n.hidden=a.hidden;
       Object.assign(x,n); save(); render(); toast("챗봇이 자산을 고쳤어요");
-      const desc=y=>"["+ATYPE[y.type]+"] "+y.name+" "+won(y.amount)+(y.type==="other"?"":" · "+(y.type==="stock"?"수익률 ":"연 ")+y.rate+"%")+((y.type==="deposit"||y.type==="saving")?" · "+y.months+"개월"+(y.taxFree?" · 비과세":""):"")+(y.type==="saving"?" · 현재 "+won(y.current):"");
+      const desc=y=>"["+ATYPE[y.type]+"] "+y.name+" "+won(y.amount)+(y.type==="other"?"":" · "+(y.type==="stock"?"수익률 ":"연 ")+y.rate+"%")+((y.type==="deposit"||y.type==="saving")?" · "+y.months+"개월"+(y.taxFree?" · 비과세":"")+(y.start?" · 가입 "+y.start:""):"")+(y.type==="saving"?" · 현재 "+won(y.current):"");
       chatUndo("✏️ 자산 수정: "+desc(before)+"\n→ "+desc(x),()=>{ const cur=(state.assets||[]).find(y=>y.id===before.id); if(!cur) return false; Object.keys(cur).forEach(k=>delete cur[k]); Object.assign(cur,before); return true; });
       return {ok:true,calc:assetCalc(x)};
     }
@@ -1782,7 +1796,7 @@
       +"오늘은 "+todayKey+" ("+DAYS[(n.getDay()+6)%7]+"요일), 지금 시각은 "+fmt(n.getHours()*60+n.getMinutes())+"이야. 시간대는 한국 시간.\n"
       +"사용자의 일정은 도구로 확인해. '내일', '다음 주' 같은 말은 오늘 날짜로 계산해. 주간 할 일(weekly)은 매주 같은 요일에 반복돼.\n"
       +"일정이나 플래너 할 일 추가는 사용자가 분명히 부탁했을 때만 하고, 추가한 뒤엔 무엇을 언제로 넣었는지 한 줄로 알려줘. 일정 수정도 할 수 있어: 먼저 get_schedule로 해당 일정의 id를 찾고, 비슷한 일정이 여러 개라 어느 것인지 애매하면 고치기 전에 사용자에게 물어봐. 고친 뒤엔 무엇을 어떻게 바꿨는지 한 줄로 알려줘. 삭제는 할 수 없으니 앱에서 직접 하라고 안내해.\n"
-      +"자산관리(주식·예금·적금·기타자산)도 도구로 조회·추가·수정할 수 있어. 금액은 '1,234,000원'처럼 쉼표와 원으로 말해. 계산 결과는 도구가 준 값(value, payout 등)을 그대로 써. 예금·적금은 단리, 세후는 이자소득세 15.4%를 뺀 값이고, 비과세 상품은 세금이 없어. 고칠 때는 get_assets로 id를 먼저 찾아.";
+      +"자산관리(주식·예금·적금·기타자산)도 도구로 조회·추가·수정할 수 있어. 금액은 '1,234,000원'처럼 쉼표와 원으로 말해. 계산 결과는 도구가 준 값(value, payout 등)을 그대로 써. 예금·적금은 단리, 세후는 이자소득세 15.4%를 뺀 값이고, 비과세 상품은 세금이 없어. 예금·적금의 만기일(maturity_date)은 가입일+기간으로 계산돼 있고, 가입일을 모르면 추가할 때 물어보거나 오늘로 넣어. 고칠 때는 get_assets로 id를 먼저 찾아.";
   }
   function chatEl(cls, text){ const el=document.createElement("div"); el.className=cls; el.textContent=text; $("cList").appendChild(el); $("cList").scrollTop=$("cList").scrollHeight; return el; }
   const chatNote=(t,bad)=>chatEl("cnote"+(bad?" bad":""),t);
