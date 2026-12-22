@@ -331,7 +331,7 @@
       <div class="sub" id="weekLabel"></div>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.11</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.12</span></span></div>
 </header>
 <nav class="drawer" id="drawer" aria-label="메뉴">
   <div class="dscrim" id="dScrim"></div>
@@ -515,6 +515,11 @@
     <div class="sset" id="pushSet" style="display:none">
       <div class="shd">알림</div>
       <div class="srow"><div><b>☀️ 아침 알림</b><small id="pushState">매일 오전 8시에 오늘·내일 일정을 알려줘요</small></div><button type="button" class="tgl" id="pushTgl" role="switch"><i></i></button></div>
+    </div>
+    <div class="sset" id="wgSet" style="display:none">
+      <div class="shd">홈 화면 위젯</div>
+      <div class="hint" style="margin:0 0 10px">휴대폰 홈 화면에서 오늘 일정과 플래너를 봐요. 위젯 앱을 먼저 설치하고 연결을 눌러 주세요.<br>앱 잠금을 켜도 위젯에는 일정이 보여요. 위젯 앱에서 내용을 가릴 수 있어요.</div>
+      <div style="display:flex;gap:8px"><a class="btn ghost" id="wgGet" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">위젯 앱 설치</a><button type="button" class="btn primary" id="wgLink">위젯 연결</button></div>
     </div>
     <div class="sset" id="aiSet" style="display:none">
       <div class="shd">챗봇</div>
@@ -1368,6 +1373,24 @@
     $("pushTgl").classList.toggle("on",pushOn);
   }
   window.appUI.pushReady=refreshPush;
+
+  // ---------- 안드로이드 홈 화면 위젯 (widget/ 폴더의 앱) ----------
+  const WG_PKG="io.github.hanjinsung97hue.mydaywidget", WG_APK="https://github.com/hanjinsung97-hue/myday/raw/main/widget/dist/myday-widget.apk";
+  $("wgGet").href=WG_APK;
+  // 로그인했을 때만, 안드로이드에서만 보여요
+  window.appUI.widgetReady=()=>{
+    if(!/Android/i.test(navigator.userAgent)) return;
+    $("wgSet").style.display="";
+    if(new URLSearchParams(location.search).get("widget")==="1"){ // 위젯 앱의 "나의 일상 열기"로 들어온 경우
+      history.replaceState(null,"",location.pathname); openSettings(); setTimeout(()=>$("wgSet").scrollIntoView({block:"center"}),80);
+    }
+  };
+  // 로그인 정보는 우리 위젯 앱(패키지 이름 지정)에만 넘겨요. 앱이 없으면 설치 파일로 이동해요
+  $("wgLink").onclick=()=>{
+    const rt=window.appWidgetToken && window.appWidgetToken(); if(!rt){ toast("먼저 구글 계정으로 로그인해 주세요"); return; }
+    location.href="intent://link?rt="+encodeURIComponent(rt)+"&u="+encodeURIComponent(location.origin+location.pathname.replace(/index\.html$/,""))
+      +"#Intent;scheme=mydaywidget;package="+WG_PKG+";S.browser_fallback_url="+encodeURIComponent(WG_APK)+";end";
+  };
   $("pushTgl").onclick=async()=>{
     if(!window.appPush||pushBusy) return; pushBusy=true; $("pushState").textContent="설정 중…";
     try{
@@ -1955,6 +1978,7 @@
         { const owners=[].concat(cfgOwner||[]).map(x=>String(x).trim().toLowerCase()).filter(x=>x&&!x.startsWith("여기에"));
           window.appUI.setOwner && window.appUI.setOwner(!owners.length || owners.includes(String(user.email||"").toLowerCase())); }
         if(!connected){ connected=true; window.appConnect && window.appConnect(fb.docApi(user.uid), user.uid); }
+        window.appWidgetToken=()=>user.refreshToken; ui.widgetReady && ui.widgetReady();
         if(fb.push){ window.appPush=fb.push(user.uid); ui.pushReady && ui.pushReady(); setTimeout(()=>{ try{ window.appPush.refresh && window.appPush.refresh().catch(()=>{}); }catch(e){} },3000); }
       } else if(local){ ui.hideLogin(); ui.setAccount("로그인 안 함 · 이 기기에만 저장돼요"); document.getElementById("logoutBtn").textContent="구글 계정으로 로그인"; }
       else ui.showLogin("로그인하면 휴대폰·PC 어디서나 같은 일정이 보여요.", true);
