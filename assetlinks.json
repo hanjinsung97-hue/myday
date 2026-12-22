@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.hanjinsung97hue.mydaywidget",
+    "sha256_cert_fingerprints": ["FB:98:68:E7:33:5C:4B:25:DC:0B:1E:46:8B:AA:27:D8:14:08:7C:AF:04:83:C5:CE:E9:F3:B6:6F:61:ED:C2:91"]
+  }
+}]

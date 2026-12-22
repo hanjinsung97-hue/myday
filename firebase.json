@@ -2,6 +2,8 @@
   "hosting": {
     "public": ".",
     "ignore": ["firebase.json", ".firebaserc", "README.md", "morning.py", "CLAUDE.md", "widget/**", "**/.*", "**/node_modules/**"],
+    "appAssociation": "NONE",
+    "rewrites": [{ "source": "/.well-known/assetlinks.json", "destination": "/assetlinks.json" }],
     "headers": [
       { "source": "**/*.@(html|js|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]
