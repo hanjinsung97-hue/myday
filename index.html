@@ -331,7 +331,7 @@
       <div class="sub" id="weekLabel"></div>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.13</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.14</span></span></div>
 </header>
 <nav class="drawer" id="drawer" aria-label="메뉴">
   <div class="dscrim" id="dScrim"></div>
@@ -1121,7 +1121,7 @@
   }
 
   function updNbaBtn(){ $("nbaBtn").classList.toggle("on",!!state.hideNba); updOwnTabs(); }
-  $("nbaBtn").onclick=()=>{ state.hideNba=!state.hideNba; save(); updNbaBtn(); if(view==="mavs"&&state.hideNba) setView("week"); else render(); if(view==="plan") renderPlanner(true); toast(state.hideNba?"숨기기를 켰어요":"숨긴 항목을 다시 보여줘요"); };
+  $("nbaBtn").onclick=()=>{ state.hideNba=!state.hideNba; save(); updNbaBtn(); if(view==="mavs"&&state.hideNba) setView("week"); else render(); if(view==="plan") renderPlanner(true); toast(state.hideNba?"숨기기를 켰어요":"숨긴 항목을 다시 보여줘요"); window.appUI.widgetSync && window.appUI.widgetSync(); };
   updNbaBtn();
   // ---------- fixed expenses ----------
   const won = n => (Math.round(n)||0).toLocaleString("ko-KR")+"원";
@@ -1382,10 +1382,15 @@
     if(!/Android/i.test(navigator.userAgent)) return;
     $("wgSet").style.display="";
   };
+  // 숨기기를 바꾸면 위젯도 바로 새로 고쳐요 (V1.14 이상 앱에서 열었을 때만)
+  window.appUI.widgetSync=()=>{
+    let v=0; try{ v=+(JSON.parse(sessionStorage.getItem("naui-app"))||{}).v||0; }catch(e){}
+    if(v>=14 && dbDoc) location.href="intent://sync#Intent;scheme=mydaywidget;package="+WG_PKG+";end";
+  };
   // 앱에서 열면 주소에 ?app=앱버전(&upd=새 버전)이 붙어요. 새로고침해도 기억하게 sessionStorage에 둬요
   try{
     const q=new URLSearchParams(location.search);
-    if(q.get("app")){ sessionStorage.setItem("naui-app",JSON.stringify({upd:q.get("upd")||""})); history.replaceState(history.state,"",location.pathname); }
+    if(q.get("app")){ sessionStorage.setItem("naui-app",JSON.stringify({v:+q.get("app")||0, upd:q.get("upd")||""})); history.replaceState(history.state,"",location.pathname); }
     const app=JSON.parse(sessionStorage.getItem("naui-app"));
     if(app){
       $("wgGet").style.display="none"; $("wgSettings").style.display="";

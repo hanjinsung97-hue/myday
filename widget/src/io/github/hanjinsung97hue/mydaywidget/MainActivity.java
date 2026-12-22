@@ -22,7 +22,8 @@ import android.widget.Toast;
  */
 public final class MainActivity extends Activity {
     private static final String TABS = "android.support.customtabs.ICustomTabsService";
-    private static final int NEW_SESSION = IBinder.FIRST_CALL_TRANSACTION + 2;
+    private static final String CALLBACK = "android.support.customtabs.ICustomTabsCallback";
+    private static final int NEW_SESSION = IBinder.FIRST_CALL_TRANSACTION + 2, NAVIGATION_EVENT = IBinder.FIRST_CALL_TRANSACTION + 1, TAB_HIDDEN = 6;
     private boolean opened, bound;
 
     /** 홈 화면 아이콘과 똑같은 인텐트. 이미 열려 있으면 새로 열지 않고 그 화면으로 돌아가요 */
@@ -43,16 +44,21 @@ public final class MainActivity extends Activity {
     }
 
     // 이 화면은 본앱 아래에 남아 있다가, 뒤로 가기로 돌아오면 함께 닫혀요
-    @Override protected void onRestart() { super.onRestart(); if (opened) finish(); }
+    @Override protected void onRestart() { super.onRestart(); if (opened) { SyncJob.now(this); finish(); } }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("opened", opened); }
     @Override protected void onDestroy() { if (bound) unbindService(tabs); super.onDestroy(); }
 
     private final ServiceConnection tabs = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName n, IBinder service) {
+            final Context app = getApplicationContext();
             IBinder session = new Binder() {
                 @Override protected boolean onTransact(int code, Parcel in, Parcel out, int flags) throws RemoteException {
                     if (code < FIRST_CALL_TRANSACTION || code > LAST_CALL_TRANSACTION) return super.onTransact(code, in, out, flags);
-                    if (out != null) { out.writeNoException(); out.writeInt(0); } // 브라우저가 보내는 소식은 쓰지 않아요
+                    if (code == NAVIGATION_EVENT) {
+                        in.enforceInterface(CALLBACK);
+                        if (in.readInt() == TAB_HIDDEN) SyncJob.now(app); // 본앱을 잠깐 쓰고 나가면 위젯을 새로 고쳐요 (오래 쓰면 안드로이드가 이 앱을 재워서 못 받을 수 있어요)
+                    }
+                    if (out != null) { out.writeNoException(); out.writeInt(0); }
                     return true;
                 }
             };

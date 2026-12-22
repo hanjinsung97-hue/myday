@@ -54,6 +54,17 @@
             </intent-filter>
         </activity>
 
+        <!-- 본앱에서 숨기기를 바꾸면 위젯을 바로 새로 고쳐요 (화면 없음) -->
+        <activity android:name=".SyncActivity" android:exported="true" android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity="" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mydaywidget" android:host="sync" />
+            </intent-filter>
+        </activity>
+
         <receiver android:name=".Widget" android:label="@string/widget_name" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -37,6 +37,11 @@ final class Lines {
             for (Line l : rows) if (l.done) done++;
             out.add(section("플래너" + (rows.isEmpty() ? " · 없음" : " " + done + "/" + rows.size())));
             out.addAll(rows);
+
+            LocalDate next = day.plusDays(1);
+            List<Line> tom = schedule(tt == null ? new JSONObject() : tt, next, owner, hide);
+            out.add(section("내일 일정 · " + next.getDayOfMonth() + "일(" + "월화수목금토일".charAt(next.getDayOfWeek().getValue() - 1) + ")" + (tom.isEmpty() ? " · 없음" : " " + tom.size())));
+            out.addAll(tom);
         } catch (JSONException e) {
             return new ArrayList<>();
         }

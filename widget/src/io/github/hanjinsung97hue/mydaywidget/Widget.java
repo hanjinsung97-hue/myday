@@ -77,9 +77,11 @@ public final class Widget extends AppWidgetProvider {
         }
         PendingIntent main = PendingIntent.getActivity(c, 1, new Intent(c, SettingsActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Intent open = MainActivity.launcher(c);
-        v.setOnClickPendingIntent(R.id.empty, main);
-        v.setOnClickPendingIntent(R.id.date, needLink ? main : PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_IMMUTABLE));
-        v.setOnClickPendingIntent(R.id.status, main);
+        // 위젯 어디를 눌러도 본앱이 열려요. 연결이 필요하거나 새 버전이 있을 때만 설정 화면으로 가요
+        PendingIntent tap = needLink ? main : PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_IMMUTABLE);
+        v.setOnClickPendingIntent(android.R.id.background, tap);
+        v.setOnClickPendingIntent(R.id.empty, tap);
+        v.setOnClickPendingIntent(R.id.status, st.hasUpdate() ? main : tap);
         v.setOnClickPendingIntent(R.id.refresh, needLink ? main : broadcast(c, REFRESH));
         // 목록 줄 누르기: 안드로이드 규칙상 변경 가능해야 하지만, 우리 앱 화면으로 고정돼 있어서 안전해요
         int mutable = android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
