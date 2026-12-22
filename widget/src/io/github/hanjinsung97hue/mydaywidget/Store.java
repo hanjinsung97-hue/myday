@@ -31,10 +31,10 @@ final class Store {
     void setToken(String v) { p.edit().putString("token", enc(v)).commit(); }
     void setData(String v, long at) { p.edit().putString("data", enc(v)).putLong("syncedAt", at).putString("error", "").commit(); }
 
-    void link(String token, String uid, String email, boolean owner, String url) {
+    void link(String token, String uid, String email, boolean owner, String browser) {
         synchronized (LOCK) {
             p.edit().putString("token", enc(token)).putString("uid", enc(uid)).putString("email", enc(email))
-                .putBoolean("owner", owner).putString("url", url)
+                .putBoolean("owner", owner).putString("browser", browser)
                 .remove("data").remove("syncedAt").putString("error", "").commit();
         }
     }
@@ -49,7 +49,8 @@ final class Store {
     boolean linked() { return p.contains("token"); }
     boolean owner() { return p.getBoolean("owner", false); }
     void setOwner(boolean v) { p.edit().putBoolean("owner", v).commit(); }
-    String url() { return p.getString("url", Config.APP_URL); }
+    /** 위젯을 연결할 때 로그인돼 있던 브라우저. 본앱도 여기서 열어야 로그인이 이어져요 */
+    String browser() { return p.getString("browser", null); }
     long syncedAt() { return p.getLong("syncedAt", 0); }
     String error() { return p.getString("error", ""); }
     void setError(String v) { p.edit().putString("error", v).commit(); }

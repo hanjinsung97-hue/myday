@@ -75,8 +75,8 @@ public final class Widget extends AppWidgetProvider {
             v.setRemoteAdapter(R.id.list, s);
             v.setEmptyView(R.id.list, R.id.empty);
         }
-        PendingIntent main = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        Intent open = new Intent(c, OpenActivity.class);
+        PendingIntent main = PendingIntent.getActivity(c, 1, new Intent(c, SettingsActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        Intent open = MainActivity.launcher(c);
         v.setOnClickPendingIntent(R.id.empty, main);
         v.setOnClickPendingIntent(R.id.date, needLink ? main : PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_IMMUTABLE));
         v.setOnClickPendingIntent(R.id.status, main);

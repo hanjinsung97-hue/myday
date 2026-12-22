@@ -15,7 +15,7 @@ public final class LinkActivity extends Activity {
         Uri u = getIntent().getData();
         setIntent(new Intent()); // 로그인 정보를 화면에 들고 있지 않아요
         final String token = u == null ? null : u.getQueryParameter("rt");
-        final String url = safeUrl(u == null ? null : u.getQueryParameter("u"));
+        final String browser = Browser.fromReferrer(this, getReferrer());
         if (token == null || token.isEmpty() || token.length() > 4096) { finish(); return; }
         final ProgressDialog wait = ProgressDialog.show(this, null, "계정을 확인하고 있어요…", true, false);
         new Thread() { @Override public void run() {
@@ -27,18 +27,12 @@ public final class LinkActivity extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() {
                 if (isFinishing() || isDestroyed()) return;
                 wait.dismiss();
-                if (session == null) message(error); else confirm(session, url);
+                if (session == null) message(error); else confirm(session, browser);
             } });
         } }.start();
     }
 
-    /** 위젯이 열 주소는 "나의 일상" 주소만 받아요 */
-    static String safeUrl(String s) {
-        if (s != null) for (String ok : Config.APP_URLS) if (ok.equals(s)) return s;
-        return Config.APP_URL;
-    }
-
-    private void confirm(final Api.Session s, final String url) {
+    private void confirm(final Api.Session s, final String browser) {
         final Store st = new Store(this);
         String old = st.linked() ? st.email() : null;
         String msg = s.email + "\n\n이 계정의 오늘 일정과 플래너를 홈 화면 위젯에 보여줄까요?"
@@ -47,9 +41,9 @@ public final class LinkActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("위젯 연결").setMessage(msg)
             .setNegativeButton("취소", null)
             .setPositiveButton("연결", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) {
-                st.link(s.refreshToken, s.uid, s.email, s.owner, url);
-                startActivity(new Intent(LinkActivity.this, MainActivity.class).putExtra("sync", true)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                st.link(s.refreshToken, s.uid, s.email, s.owner, browser);
+                startActivity(new Intent(LinkActivity.this, SettingsActivity.class).putExtra("sync", true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } })
             .setOnDismissListener(close).show();
     }

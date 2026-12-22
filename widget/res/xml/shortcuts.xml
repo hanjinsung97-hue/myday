@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="settings" android:enabled="true" android:icon="@mipmap/icon"
+        android:shortcutShortLabel="@string/settings_name">
+        <intent android:action="android.intent.action.VIEW" android:data="mydaywidget://settings"
+            android:targetPackage="io.github.hanjinsung97hue.mydaywidget"
+            android:targetClass="io.github.hanjinsung97hue.mydaywidget.SettingsActivity" />
+    </shortcut>
+</shortcuts>

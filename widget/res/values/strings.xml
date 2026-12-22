@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">나의 일상 위젯</string>
+    <string name="app_name">나의 일상</string>
     <string name="widget_desc">오늘 일정과 플래너를 보여줘요</string>
+    <string name="widget_name">오늘 일정·플래너</string>
+    <string name="settings_name">위젯·앱 설정</string>
+    <string name="asset_statements">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://myday-85b07.web.app\"}}]</string>
 </resources>

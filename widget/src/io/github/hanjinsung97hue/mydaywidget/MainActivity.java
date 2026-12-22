@@ -1,163 +1,90 @@
 package io.github.hanjinsung97hue.mydaywidget;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.appwidget.AppWidgetManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
-import android.content.DialogInterface;
+import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.view.View;
-import android.widget.Button;
-import android.widget.CompoundButton;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Switch;
-import android.widget.TextView;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.RemoteException;
 import android.widget.Toast;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-import org.json.JSONObject;
 
-/** 연결 상태, 새로고침, 업데이트를 다루는 설정 화면 */
+/**
+ * 본앱(웹앱)을 주소창 없이 전체 화면으로 열어요 (Trusted Web Activity).
+ * 구글 로그인은 앱 안의 웹 화면(WebView)에서 막혀 있어서 브라우저가 화면을 그려요.
+ * 주소창이 안 보이려면 웹의 /.well-known/assetlinks.json에 이 앱의 서명이 적혀 있어야 해요.
+ */
 public final class MainActivity extends Activity {
-    private Store st;
-    private LinearLayout box;
-    private boolean busy;
+    private static final String TABS = "android.support.customtabs.ICustomTabsService";
+    private static final int NEW_SESSION = IBinder.FIRST_CALL_TRANSACTION + 2;
+    private boolean opened, bound;
+
+    /** 홈 화면 아이콘과 똑같은 인텐트. 이미 열려 있으면 새로 열지 않고 그 화면으로 돌아가요 */
+    static Intent launcher(Context c) {
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(c, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        st = new Store(this);
-        ScrollView sv = new ScrollView(this);
-        sv.setFitsSystemWindows(true); sv.setFillViewport(true);
-        box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(24), dp(20), dp(24));
-        sv.addView(box);
-        setContentView(sv);
-        if (b == null) onNewIntent(getIntent());
-        run(new Runnable() { @Override public void run() { Updater.check(MainActivity.this, false); } }, false);
+        if (b != null && b.getBoolean("opened")) { finish(); return; }
+        final Context app = getApplicationContext();
+        new Thread() { @Override public void run() { Updater.check(app, false); } }.start();
+        final String browser = Browser.pick(this);
+        if (browser != null) bound = bindService(new Intent(Browser.SERVICE).setPackage(browser), tabs, BIND_AUTO_CREATE);
+        // 브라우저가 답하지 않아도 화면은 열리게 해요
+        new Handler(getMainLooper()).postDelayed(new Runnable() { @Override public void run() { open(browser, null); } }, bound ? 4000 : 0);
     }
 
-    @Override protected void onNewIntent(Intent i) {
-        super.onNewIntent(i);
-        if (i.getBooleanExtra("sync", false)) { i.removeExtra("sync"); refresh(); }
-    }
+    // 이 화면은 본앱 아래에 남아 있다가, 뒤로 가기로 돌아오면 함께 닫혀요
+    @Override protected void onRestart() { super.onRestart(); if (opened) finish(); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("opened", opened); }
+    @Override protected void onDestroy() { if (bound) unbindService(tabs); super.onDestroy(); }
 
-    @Override protected void onResume() { super.onResume(); draw(); }
-
-    private void draw() {
-        box.removeAllViews();
-        text("나의 일상 위젯", 22, R.color.ink, true, 0);
-        if (!st.linked()) {
-            text("오늘 일정과 플래너를 홈 화면에 보여줘요.", 15, R.color.muted, false, 4);
-            text("연결 방법", 13, R.color.accent, true, 24);
-            text("1. 나의 일상에서 ⚙️ 설정을 열어요\n2. '홈 화면 위젯'의 [위젯 연결]을 눌러요\n3. 내 계정이 맞는지 보고 [연결]을 눌러요", 15, R.color.ink, false, 4);
-            button("나의 일상 열기", true, new View.OnClickListener() { @Override public void onClick(View v) { OpenActivity.open(MainActivity.this, Config.APP_URL + "?widget=1"); } });
-        } else {
-            boolean expired = "auth".equals(st.error());
-            String email = st.email();
-            text("연결된 계정", 13, R.color.accent, true, 24);
-            text((email == null ? "알 수 없음" : email) + (st.owner() ? " (주인)" : ""), 16, R.color.ink, false, 4);
-            String s = busy ? "불러오는 중…" : expired ? "로그인이 만료됐어요. 나의 일상 설정에서 [위젯 연결]을 다시 눌러 주세요."
-                : "net".equals(st.error()) ? "인터넷에 연결하지 못했어요. 연결되면 자동으로 다시 받아와요."
-                : !st.error().isEmpty() ? "일정을 불러오지 못했어요."
-                : st.syncedAt() == 0 ? "아직 불러오지 않았어요." : "마지막 새로고침 " + new SimpleDateFormat("M월 d일 HH:mm", Locale.KOREA).format(new Date(st.syncedAt()));
-            text(s, 14, R.color.muted, false, 4);
-            if (expired) button("나의 일상 열기", true, new View.OnClickListener() { @Override public void onClick(View v) { OpenActivity.open(MainActivity.this, st.url() + "?widget=1"); } });
-            else {
-                final AppWidgetManager m = getSystemService(AppWidgetManager.class);
-                final ComponentName w = new ComponentName(this, Widget.class);
-                if (m.getAppWidgetIds(w).length == 0) {
-                    if (m.isRequestPinAppWidgetSupported()) button("홈 화면에 위젯 추가", true, new View.OnClickListener() { @Override public void onClick(View v) { m.requestPinAppWidget(w, null, null); } });
-                    else text("홈 화면을 길게 눌러 위젯 목록에서 '나의 일상 위젯'을 추가해 주세요.", 15, R.color.ink, false, 12);
+    private final ServiceConnection tabs = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName n, IBinder service) {
+            IBinder session = new Binder() {
+                @Override protected boolean onTransact(int code, Parcel in, Parcel out, int flags) throws RemoteException {
+                    if (code < FIRST_CALL_TRANSACTION || code > LAST_CALL_TRANSACTION) return super.onTransact(code, in, out, flags);
+                    if (out != null) { out.writeNoException(); out.writeInt(0); } // 브라우저가 보내는 소식은 쓰지 않아요
+                    return true;
                 }
-                button("지금 새로고침", false, new View.OnClickListener() { @Override public void onClick(View v) { refresh(); } });
-            }
-            Switch sw = new Switch(this);
-            sw.setText("위젯에서 내용 가리기\n일정 이름 대신 ••• 로 보여요");
-            sw.setTextSize(15); sw.setTextColor(getColor(R.color.ink)); sw.setChecked(st.masked());
-            sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { @Override public void onCheckedChanged(CompoundButton v, boolean on) { st.setMasked(on); Widget.drawAll(MainActivity.this, null); } });
-            add(sw, 20);
-            button("연결 해제", false, new View.OnClickListener() { @Override public void onClick(View v) { unlink(); } });
-        }
-        text("버전 " + Config.VERSION_NAME, 13, R.color.accent, true, 28);
-        if (st.hasUpdate()) {
-            text("새 버전 " + st.newName() + "이 나왔어요.", 15, R.color.ink, false, 4);
-            button("업데이트 설치", true, new View.OnClickListener() { @Override public void onClick(View v) { update(); } });
-        } else button("업데이트 확인", false, new View.OnClickListener() { @Override public void onClick(View v) { checkUpdate(); } });
-    }
-
-    private void refresh() {
-        busy = true; draw();
-        run(new Runnable() { @Override public void run() { SyncJob.schedule(MainActivity.this); Api.sync(MainActivity.this); Widget.drawAll(MainActivity.this, null); } }, true);
-    }
-
-    private void unlink() {
-        new AlertDialog.Builder(this).setMessage("위젯에서 계정 연결을 해제할까요? 이 휴대폰의 위젯에 저장된 일정도 지워요. 나의 일상의 일정은 그대로예요.")
-            .setNegativeButton("취소", null)
-            .setPositiveButton("해제", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int i) {
-                st.unlink(); SyncJob.cancel(MainActivity.this); Widget.drawAll(MainActivity.this, null); draw();
-            } }).show();
-    }
-
-    private void checkUpdate() {
-        new Thread() { @Override public void run() {
-            final JSONObject o = Updater.check(MainActivity.this, true);
-            ui(new Runnable() { @Override public void run() { toast(o == null ? "확인하지 못했어요. 인터넷 연결을 확인해 주세요." : st.hasUpdate() ? "새 버전이 있어요" : "최신 버전이에요"); draw(); } });
-        } }.start();
-    }
-
-    private void update() {
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            toast("'이 출처 허용'을 켜고 돌아와서 다시 눌러 주세요");
-            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-            return;
-        }
-        toast("새 버전을 내려받고 있어요…");
-        new Thread() { @Override public void run() {
+            };
+            Parcel in = Parcel.obtain(), out = Parcel.obtain();
+            boolean ok = false;
             try {
-                JSONObject o = Updater.check(MainActivity.this, true);
-                if (o == null) throw new Exception("인터넷 연결을 확인해 주세요.");
-                Updater.install(MainActivity.this, o);
-            } catch (final Exception e) {
-                ui(new Runnable() { @Override public void run() { toast(e.getMessage()); } });
-            }
-        } }.start();
-    }
+                in.writeInterfaceToken(TABS);
+                in.writeStrongBinder(session);
+                ok = service.transact(NEW_SESSION, in, out, 0);
+                out.readException();
+                ok = ok && out.readInt() != 0;
+            } catch (RemoteException | RuntimeException e) { ok = false; } finally { in.recycle(); out.recycle(); }
+            open(n.getPackageName(), ok ? session : null);
+        }
+        @Override public void onServiceDisconnected(ComponentName n) {}
+    };
 
-    private void run(final Runnable work, final boolean endsBusy) {
-        new Thread() { @Override public void run() {
-            work.run();
-            ui(new Runnable() { @Override public void run() { if (endsBusy) busy = false; draw(); } });
-        } }.start();
-    }
-
-    private void ui(final Runnable r) { runOnUiThread(new Runnable() { @Override public void run() { if (!isDestroyed()) r.run(); } }); }
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private void add(View v, int top) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = dp(top); box.addView(v, p);
-    }
-
-    private void text(String s, int size, int color, boolean bold, int top) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(size); t.setTextColor(getColor(color)); t.setLineSpacing(0, 1.25f);
-        if (bold) t.setTypeface(null, android.graphics.Typeface.BOLD);
-        add(t, top);
-    }
-
-    private void button(String s, boolean primary, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(s); b.setTextSize(16); b.setAllCaps(false); b.setMinHeight(dp(52)); b.setStateListAnimator(null);
-        b.setTextColor(getColor(primary ? R.color.on_accent : R.color.ink));
-        b.setBackgroundResource(primary ? R.drawable.button_primary : R.drawable.button);
-        b.setOnClickListener(l);
-        add(b, 12);
+    private void open(String browser, IBinder session) {
+        if (opened || isFinishing() || isDestroyed()) return;
+        opened = true;
+        Store st = new Store(this);
+        Uri.Builder u = Uri.parse(Config.APP_URL).buildUpon().appendQueryParameter("app", String.valueOf(Config.VERSION_CODE));
+        if (st.hasUpdate()) u.appendQueryParameter("upd", st.newName());
+        Intent i = new Intent(Intent.ACTION_VIEW, u.build());
+        if (browser != null) i.setPackage(browser);
+        Bundle x = new Bundle();
+        x.putBinder("android.support.customtabs.extra.SESSION", session);
+        i.putExtras(x);
+        i.putExtra("android.support.customtabs.extra.LAUNCH_AS_TRUSTED_WEB_ACTIVITY", session != null);
+        i.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", getColor(R.color.bg));
+        i.putExtra("androidx.browser.customtabs.extra.NAVIGATION_BAR_COLOR", getColor(R.color.bg));
+        try { startActivity(i); }
+        catch (ActivityNotFoundException e) { Toast.makeText(this, "크롬 브라우저를 설치해 주세요", Toast.LENGTH_LONG).show(); finish(); }
     }
 }

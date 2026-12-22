@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 나의 일상 위젯 APK 만들기.  사용법: widget/build.sh 1.12
+# 나의 일상 안드로이드 앱(본앱 + 위젯) APK 만들기.  사용법: widget/build.sh 1.13
 #  - 버전 이름은 웹앱 버전(V1.xx)과 맞추고, 버전 코드는 소수점 뒤 숫자예요 (1.12 → 12)
 #  - 필요한 것: apt install aapt apksigner zipalign dalvik-exchange, JDK 11 이상
 #  - 서명 키: 저장소에 올리지 않아요. MYDAY_KEYS 폴더의 release.jks / password.txt
@@ -21,7 +21,6 @@ final class Config {
     static final String VERSION_NAME = "V$NAME";
     static final String API_KEY = "$(cfg apiKey)", PROJECT_ID = "$(cfg projectId)", OWNER_EMAIL = "$(cfg ownerEmail)";
     static final String APP_URL = "https://$(cfg projectId).web.app/";
-    static final String[] APP_URLS = {APP_URL, "https://$(cfg projectId).firebaseapp.com/", "https://hanjinsung97-hue.github.io/myday/"};
     static final String UPDATE_URL = "https://raw.githubusercontent.com/hanjinsung97-hue/myday/main/widget/dist/";
 }
 J

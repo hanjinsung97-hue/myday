@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="icon_bg">#2F5D50</color>
     <color name="bg">#F6F5F1</color>
     <color name="panel">#FFFFFF</color>
     <color name="ink">#23221F</color>
