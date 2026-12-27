@@ -331,7 +331,7 @@
       <div class="sub" id="weekLabel"></div>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.15</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.16</span></span></div>
 </header>
 <nav class="drawer" id="drawer" aria-label="메뉴">
   <div class="dscrim" id="dScrim"></div>
@@ -1981,7 +1981,7 @@
   if(fb){
     ui.onLogin=async()=>{ document.getElementById("loginMsg").textContent="로그인 중…"; try{ await fb.login(); }catch(e){ document.getElementById("loginMsg").textContent="로그인 실패: "+(e.code||e.message); } };
     ui.onLogout=async()=>{
-      try{ ["weekly-timetable-v1","naui-ilsang-notes-v1","naui-local-mode","naui-ai-key"].forEach(k=>localStorage.removeItem(k)); }catch(e){}
+      try{ ["weekly-timetable-v1","naui-ilsang-notes-v1","naui-local-mode"].forEach(k=>localStorage.removeItem(k)); }catch(e){}
       try{ await fb.logout(); }catch(e){} location.reload();
     };
     fb.redirect && fb.redirect();
