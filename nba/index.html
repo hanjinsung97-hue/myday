@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NBA 자동 박스스코어</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#1b1613;--sub:#665c55;--line:#ddd5ce;--pad:#f2ece6;--hot:#c8420a;--fl:#ffd9a8}
+@media(prefers-color-scheme:dark){:root{--bg:#141210;--ink:#f6f1ec;--sub:#b5aaa1;--line:#3a342f;--pad:#26211d;--hot:#ff8a4c;--fl:#7a3a10}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans KR",sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit;border:0;border-radius:8px;min-height:44px;background:var(--pad);cursor:pointer;touch-action:manipulation}
+select{padding:0 10px;font-size:16px}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+h1{font-size:28px;margin:0;line-height:1.15}h2{font-size:20px;margin:22px 0 6px;display:flex;align-items:center;gap:9px}h2::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--t);border:2px solid var(--line)}
+.wrap{max-width:900px;margin:auto;padding:14px 14px 60px}.note{color:var(--sub);font-size:14px}
+.err{background:var(--hot);color:#fff;padding:12px 14px;border-radius:8px}@media(prefers-color-scheme:dark){.err{color:#141210}}
+#top{position:sticky;top:0;z-index:5;background:#1b1613;color:#fff;padding:8px max(14px,calc(50% - 436px))}
+#top .s{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+#top .s div{font-weight:600;font-size:15px;line-height:1.2}#top .s div:last-child{text-align:right}
+#top b{display:block;font-size:42px;line-height:1.05;font-variant-numeric:tabular-nums}
+#clk{text-align:center;color:#ffb27a;font-weight:700;font-size:20px;line-height:1.25}#clk small{display:block;color:#fff;font-size:13px;font-weight:400}
+#lastp{margin:6px 0 0;font-size:14px;line-height:1.35;min-height:1.35em}#lastp.m{min-height:calc(4.05em + 4px)}#lastp span{display:block}#lastp span+span{color:#c9beb5;margin-top:2px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}.tabs button{background:none;border-radius:0;font-weight:600;font-size:15px;color:var(--sub)}.tabs .c{color:var(--ink);box-shadow:inset 0 -3px var(--hot)}
+.tabs .hide{background:var(--pad);color:var(--ink);border-radius:8px;min-height:36px;padding:0 12px;margin:4px 14px 4px 6px;font-size:14px}
+.per{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}.per button{flex:1 0 50px;padding:0 4px;font-size:14px;font-weight:600;white-space:nowrap}.per .c{background:var(--ink);color:var(--bg)}.per :disabled{background:none;color:var(--sub);cursor:default}
+.day{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:14px 0;text-align:center;font-weight:600}.day button{padding:0 14px}
+.g{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;text-align:left;margin-bottom:8px;padding:10px 14px}.g span{font-weight:600}.g b{font-size:20px;font-variant-numeric:tabular-nums;text-align:right}.g small{grid-column:1/-1;color:var(--sub);font-size:14px}.g.live small{color:var(--hot);font-weight:700}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 7px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--sub);font-size:13px;font-weight:600}
+.n{text-align:left;position:sticky;left:0;background:var(--bg);max-width:36vw;overflow:hidden;text-overflow:ellipsis;font-weight:600}td.k{font-weight:700;font-size:17px}.on .n::before{content:"● ";color:var(--hot)}
+tr.sum td{border-top:2px solid var(--ink);font-weight:700}
+.f{animation:f 6s ease-out}@keyframes f{0%,40%{background:var(--fl)}}
+@media(prefers-reduced-motion:reduce){.f{animation:none;background:var(--fl)}}
+.p{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}.p time{color:var(--sub);font-size:14px}.p b{font-variant-numeric:tabular-nums}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
+td.n button{background:none;border-radius:0;min-height:36px;margin:-8px 0;padding:0;width:100%;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}.on .n:has(button)::before{content:none}.on .n button::before{content:"● ";color:var(--hot);display:inline-block;white-space:pre;text-decoration:none}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:900px;max-height:92dvh;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;overflow-y:auto;overscroll-behavior:contain}dialog::backdrop{background:#000a}
+.ph{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}.ph h2{margin:0;font-size:22px;line-height:1.2;display:block}.ph h2::before{content:none}.ph small{display:block;font-size:14px;font-weight:400;color:var(--sub)}.ph button{padding:0 16px;flex:none}
+.pb{padding:0 14px 32px}.pb .n{max-width:none}.pb h3{font-size:17px;margin:20px 0 6px}.avg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.avg div{background:var(--pad);border-radius:8px;padding:8px 6px;text-align:center;font-size:13px;color:var(--sub)}.avg b{display:block;font-size:20px;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+</style></head><body>
+<header id="top" hidden></header><nav class="tabs" id="tabs" hidden></nav><dialog id="pl" aria-labelledby="pln"></dialog><main class="wrap" id="v"><p>경기를 불러오는 중입니다.</p></main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const API='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
+const KO={ATL:'애틀랜타',BOS:'보스턴',BKN:'브루클린',CHA:'샬럿',CHI:'시카고',CLE:'클리블랜드',DAL:'댈러스',DEN:'덴버',DET:'디트로이트',GS:'골든스테이트',HOU:'휴스턴',IND:'인디애나',LAC:'LA 클리퍼스',LAL:'LA 레이커스',MEM:'멤피스',MIA:'마이애미',MIL:'밀워키',MIN:'미네소타',NO:'뉴올리언스',NY:'뉴욕',OKC:'오클라호마시티',ORL:'올랜도',PHI:'필라델피아',PHX:'피닉스',POR:'포틀랜드',SAC:'새크라멘토',SA:'샌안토니오',TOR:'토론토',UTAH:'유타',WSH:'워싱턴'};
+const tn=t=>KO[t.abbreviation]||t.displayName||t.abbreviation,qn=q=>q<=4?q+'쿼터':'연장'+(q-4);
+const color=t=>/^[0-9a-f]{6}$/i.test(t?.color||'')?'#'+t.color:'#888';
+let day='',id='',D=null,L=null,tab='box',every=10,timer=0,seq=0,prev={},okAt=0,bad=false,per=0,cover=false;
+try{cover=localStorage.getItem('nba-cover')==='1'}catch{}
+
+async function get(p,base=API){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(base+p,{signal:c.signal,cache:'no-cache'});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+/* 모든 날짜는 한국 시간. 한국의 하루에는 미국 날짜 이틀의 경기가 걸칠 수 있어 둘 다 불러와 시작 시각으로 고른다 */
+const KST='Asia/Seoul',kday=t=>{const d=new Date(t);return isNaN(d)?'':new Date(+d+324e5).toISOString().slice(0,10).replace(/-/g,'')},plus=(k,n)=>new Date(Date.UTC(+k.slice(0,4),k.slice(4,6)-1,+k.slice(6)+n)).toISOString().slice(0,10).replace(/-/g,'');
+async function getDay(){const k=day||kday(Date.now()),a=await Promise.all([plus(k,-1),k].map(x=>get('scoreboard?dates='+x))),m=new Map;
+ for(const d of a)for(const e of d.events||[])if(kday(e.date)===k)m.set(e.id,e);
+ return{k,events:[...m.values()].sort((x,y)=>new Date(x.date)-new Date(y.date))}}
+async function load(){clearTimeout(timer);const my=++seq,want=id;
+ try{const d=await(want?get('summary?event='+want):getDay());if(my!==seq)return;if(want)D=d;else L=d;bad=false;okAt=Date.now()}catch{if(my!==seq)return;bad=true}
+ draw();next()}
+function next(){clearTimeout(timer);if(document.hidden)return;const s=id?st(D):L?.events?.some(e=>e.status?.type?.state==='in')?'in':'pre';timer=setTimeout(load,(bad?10:s==='in'?every:s==='post'?300:60)*1000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else load()});
+const comp=d=>d?.header?.competitions?.[0]||{},st=d=>comp(d).status?.type?.state||'pre';
+
+/* 온오프: 플레이바이플레이를 교체까지 따라가며 다시 계산 */
+const zero=()=>({pts:0,fga:0,fgm:0,fta:0,to:0,reb:0,as:0});
+const BK=['PTS','FGM','FGA','3PM','3PA','FTM','FTA','OREB','DREB','AST','STL','BLK','TO','PF'],secs=c=>{const m=String(c||'').split(':').map(Number);return m.length>1?m[0]*60+m[1]:m[0]};
+const isThree=e=>e.pointsAttempted!=null?+e.pointsAttempted===3:+e.scoreValue===3||/three point/i.test(e.text||'')||+((e.text||'').match(/(\d+)-foot/)||[])[1]>=22;
+/* 원본 바로잡기: 교체와 선수 이름이 잘못 적힌 플레이를 공식 출전 시간·마진·합계에 맞춰 찾아 고친다 */
+const fixed=new WeakMap,pid=e=>(e.participants||[]).map(p=>p.athlete?.id),isSub=e=>/^Substitution/.test(e.type?.text||''),clk=e=>secs(e.clock?.displayValue),plen=q=>q>4?300:720;
+const offi=(x,a)=>{const s=x.statistics?.[0]||{},N=s.names||s.labels||[],g=k=>a.stats?.[N.indexOf(k)]||'0',o={sec:g('MIN')*60,pm:+g('+/-')};
+ for(const k of ['PTS','OREB','DREB','AST','STL','BLK','TO','PF'])o[k]=+g(k);for(const [k,m,t] of [['FG','FGM','FGA'],['3PT','3PM','3PA'],['FT','FTM','FTA']]){const v=g(k).split('-');o[m]=+v[0]||0;o[t]=+v[1]||0}return o};
+/* 앤드원: 득점이 자유투나 교체보다 뒤에 적혀도 파울 순간의 라인업으로 센다 */
+function lineupRef(P){const ref=new Map;let F=-1,at='',one='';P.forEach((e,i)=>{const k=e.period?.number+'|'+e.clock?.displayValue,ty=e.type?.text||'';if(k!==at){at=k;F=-1;one=''}
+ if(/foul/i.test(ty)&&F<0)F=i;const ft=/free throw/i.test(ty);if(ft&&/1 of 1/.test(ty))one=pid(e)[0];
+ if(e.shootingPlay&&F>=0&&(ft||(one&&e.scoringPlay&&pid(e)[0]===one)))ref.set(i,F)});return ref}
+function fixSubs(d,x,home){
+ const t=x.team.id,A=(x.statistics?.[0]?.athletes||[]).filter(a=>a.stats?.length),O={},live=st(d)==='in';A.forEach(a=>O[a.athlete.id]=offi(x,a));
+ const ids=Object.keys(O),P=d.plays||[],ref=lineupRef(P),flag=A.filter(a=>a.starter).map(a=>a.athlete.id);
+ let q=0,base=0;const items=[];
+ P.forEach((e,i)=>{const w=e.period?.number||q;if(w!==q){if(q)base+=plen(q);q=w}const c=clk(e),T=base+plen(q)-(c>=0?c:plen(q));
+  if(isSub(e)){if(e.team?.id===t&&pid(e).length>1)items.push({i,T,a:pid(e)[0],o:pid(e)[1]})}
+  else if(/foul|timeout|end period/i.test(e.type?.text||''))items.push({i,T,m:1});
+  if(e.scoringPlay)items.push({i,T,v:(+e.scoreValue||0)*(e.team?.id===t?1:-1),r:ref.get(i)})});
+ const c=comp(d).status,end=live&&c?.period===q?base+plen(q)-(secs(c.displayClock)||0):base+plen(q);
+ /* 선발 표시가 뒤집힌 경우: 첫 교체가 '나감'이면 처음부터 뛴 선수다 */
+ const first={};for(const z of items)if(z.a){first[z.a]??=0;first[z.o]??=1}
+ const guess=ids.filter(i=>first[i]??flag.includes(i)),slack=live?80:31;
+ /* 라인업을 비트로 다루고, 출전 시간과 마진은 들어올 때와 나갈 때의 누적값 차이로 구한다 */
+ const M=ids.length,bit=Object.fromEntries(ids.map((i,k)=>[i,k])),oS=ids.map(i=>O[i].sec),oP=ids.map(i=>O[i].pm),snap=new Int32Array(P.length+1);
+ const sim=(S,E,rec)=>{const sec=new Float64Array(M),pm=new Float64Array(M);let on=0,bad=0,p=0,V=0,w=0,pre;for(const i of S)on|=1<<bit[i];pre=on;const late=[];
+  const save=(z,l)=>rec&&rec.set(P[z.i],ids.filter((_,k)=>l>>k&1)),flush=()=>{V+=w;w=0;while(late.length)save(late.pop(),on)};
+  for(const z of E){if(z.T>p){if(w||late.length)flush();p=z.T;pre=on}
+   if(z.a){const a=bit[z.a],o=bit[z.o];if(a==null||o==null||!(on>>o&1)||on>>a&1)bad++;else{on^=1<<o|1<<a;sec[o]+=p;pm[o]+=V;sec[a]-=p;pm[a]-=V}}
+   else if(z.m)snap[z.i]=on;
+   else if(z.L==='post'){w+=z.v;late.push(z)}
+   else{const l=z.L==='pre'?pre:z.L||z.r==null?on:snap[z.r];if(l===on)V+=z.v;else for(let k=0;k<M;k++)if(l>>k&1)pm[k]+=z.v;if(rec)save(z,l)}}
+  flush();let m=0,g=0;const off=[];
+  for(let k=0;k<M;k++){let t=sec[k],v=pm[k];if(on>>k&1){t+=end;v+=V}const x=Math.abs(t-oS[k])-slack;if(x>0){m+=x;off.push(ids[k])}g+=Math.abs(v-oP[k])}
+  return{bad,m,g,off,cost:m+bad*40+g*4}};
+ let B=[{S:flag,E:items,n:0,...sim(flag,items)}];
+ if(guess.length===5&&guess.some(i=>!flag.includes(i))){const r=sim(guess,items);if(r.cost<B[0].cost)B=[{S:guess,E:items,n:0,...r}]}
+ let best=B[0];const need=best.bad||(best.m>20&&!live);
+ if(need)for(let k=0;k<6&&(best.bad||best.m>0);k++){const N=new Map;
+  for(const b of B){const near=b.off.length?b.off:ids,put=(S,E)=>{const r=sim(S,E);if(r.cost+12<b.cost){const key=r.cost.toFixed(1)+'|'+r.off;const o=N.get(key);if(!o)N.set(key,{S,E,n:b.n+1,...r})}};
+   b.E.forEach((z,j)=>{const rep=y=>{const E=b.E.slice();if(y)E[j]=y;else E.splice(j,1);put(b.S,E)};
+    if(z.a){rep(null);for(const i of ids){if(i!==z.a&&i!==z.o){rep({...z,a:i});rep({...z,o:i})}}}
+    if(z.m||z.a)for(const a of near)for(const o of near)if(a!==o){const E=b.E.slice();E.splice(j+1,0,{i:z.i,T:z.T,a,o,add:1});put(b.S,E)}});
+   for(const o of b.S)for(const a of near)if(!b.S.includes(a))put(b.S.map(i=>i===o?a:i),b.E)}
+  B=[...N.values()].sort((a,b)=>a.cost-b.cost).slice(0,5);if(!B.length)break;if(B[0].cost<best.cost)best=B[0]}
+ /* 교체와 같은 시각의 득점: 교체 전후 어느 라인업인지 공식 마진에 맞춰 고른다 */
+ const subT=new Set(best.E.filter(z=>z.a).map(z=>z.T)),E0=best.E;let lu=null;
+ if(!live)for(let k=0;k<12&&best.g>0;k++){let top=null;best.E.forEach((z,j)=>{if(!z.v||!subT.has(z.T))return;for(const L of ['pre','on','post'])if(L!==z.L){const E=best.E.slice();E[j]={...z,L};const r=sim(best.S,E);if(r.g<(top||best).g)top={...best,E,...r}}});if(!top)break;best=top}
+ if(best.E!==E0){const m=new Map;sim(best.S,best.E,m);lu=m}
+ return{S:best.S,E:best.n?best.E:null,lu}}
+function clean(d){if(fixed.has(d))return fixed.get(d);
+ const C={start:{},plays:d.plays||[],adj:[],lu:{}},home=(comp(d).competitors||[]).find(x=>x.homeAway==='home')?.team?.id,X=d.boxscore?.players||[],drop=new Set,plus={};
+ for(const x of X){const r=fixSubs(d,x,x.team.id===home);C.start[x.team.id]=r.S;C.lu[x.team.id]=r.lu;if(!r.E)continue;
+  C.plays.forEach((e,i)=>{if(isSub(e)&&e.team?.id===x.team.id)drop.add(i)});
+  for(const z of r.E)if(z.a){const e=d.plays[z.i];(plus[z.i]??=[]).push({type:{text:'Substitution'},text:'',team:{id:x.team.id},period:e.period,clock:e.clock,homeScore:e.homeScore,awayScore:e.awayScore,participants:[{athlete:{id:z.a}},{athlete:{id:z.o}}]})}}
+ if(drop.size||Object.keys(plus).length)C.plays=C.plays.flatMap((e,i)=>[...(drop.has(i)?[]:[e]),...(plus[i]||[])]);
+ fixed.set(d,C);if(st(d)==='post')C.adj=reconcile(d,X);return C}
+/* 경기가 끝난 뒤 정정된 기록: 공식 합계보다 많은 선수의 플레이를 모자란 팀 동료에게 옮긴다. 쿼터가 하나로 정해질 때만 고친다 */
+function reconcile(d,X){const R=replay(d),adj=[],ev={};if(!R)return adj;
+ for(const z of R.ev){const k=z.n+'|'+z.i;(ev[k]??={n:z.n,i:z.i,w:z.w,on:z.on,far:z.far,end:z.end,v:{}}).v[z.k]=(ev[k].v[z.k]||0)+z.v}
+ const all=Object.values(ev);
+ for(const x of X){const D={},ids=[];(x.statistics?.[0]?.athletes||[]).filter(a=>a.stats?.length).forEach(a=>{const i=a.athlete.id,o=offi(x,a);ids.push(i);D[i]={};for(const k of BK)D[i][k]=R.b[i][k]-o[k]});
+  const over=(i,v)=>Object.entries(v).every(([k,n])=>D[i][k]>=n),under=(i,v)=>Object.entries(v).every(([k,n])=>D[i][k]<=-n);
+  const push=(w,from,to,v,v2=v)=>{adj.push({w,from,to,v,v2});if(from)for(const k in v)D[from][k]-=v[k];if(to)for(const k in v2)D[to][k]+=v2[k]};
+   /* 빠진 득점 플레이: 쿼터 점수와 플레이 점수의 차이로 쿼터를 찾는다 */
+  const ls=(comp(d).competitors||[]).find(c=>c.team?.id===x.team.id)?.linescores||[],gap=ls.map((l,i)=>+(l.displayValue??l.value)-(d.plays||[]).reduce((s,e)=>s+(e.scoringPlay&&e.team?.id===x.team.id&&e.period?.number===i+1?+e.scoreValue||0:0),0)),SH=['PTS','FGM','FGA','3PM','3PA','FTM','FTA'];
+  gap.forEach((g,i)=>{if(!(g>0))return;const c=ids.filter(k=>D[k].PTS===-g);if(c.length===1){const v={};for(const k of SH)if(D[c[0]][k]<0)v[k]=-D[c[0]][k];push(i+1,null,c[0],v)}});
+  /* 후보 묶음마다 쿼터가 하나뿐이면 적용 */
+  const pass=(make,strict)=>{let hit=false;for(let go=true;go;){go=false;const G={};for(const c of make())(G[[c.from,c.to,JSON.stringify(c.v),JSON.stringify(c.v2)]]??=[]).push(c);
+    for(const g of Object.values(G)){let l=g.filter(c=>c.ok);if(!l.length){if(strict)continue;l=g}if(new Set(l.map(c=>c.w)).size===1){const c=l[0];if(c.z)c.z.used=true;push(c.w,c.from,c.to,c.v,c.v2);go=hit=true;break}}}return hit};
+  const mine=()=>all.filter(z=>D[z.i]&&!z.used);
+  const move=()=>mine().filter(z=>over(z.i,z.v)).flatMap(z=>ids.filter(s=>s!==z.i&&under(s,z.v)).map(s=>({z,w:z.w,from:z.i,to:s,v:z.v,ok:z.on.includes(s)})));
+  const pts=()=>{const o=[];for(const z of mine())if(z.v.FGA)for(const s of [1,-1]){const v={'3PA':1};if(z.v.FGM)v['3PM']=1;const is=!!z.v['3PA'];if(s>0?is&&D[z.i]['3PA']>0&&!D[z.i].FGA&&!z.v.FGM:!is&&D[z.i]['3PA']<0&&!D[z.i].FGA&&!z.v.FGM)o.push(s>0?{z,w:z.w,from:z.i,to:null,v,ok:true}:{z,w:z.w,from:null,to:z.i,v,ok:z.far})}return o};
+  const reb=()=>mine().flatMap(z=>['OREB','DREB'].flatMap(k=>{const m=k==='OREB'?'DREB':'OREB';return z.v[k]&&D[z.i][k]>0&&D[z.i][m]<0?[{z,w:z.w,from:z.i,to:z.i,v:{[k]:1},v2:{[m]:1},ok:true}]:[]}));
+  const soft=()=>R.soft.filter(z=>D[z.i]&&!z.used&&under(z.i,z.v)).map(z=>({z,w:z.w,from:null,to:z.i,v:z.v,ok:true}));
+  const del=()=>mine().filter(z=>over(z.i,z.v)).map(z=>({z,w:z.w,from:z.i,to:null,v:z.v,ok:!z.v.FGA||z.end}));/* 남는 야투는 쿼터 종료 직전 슛이 먼저다 */
+  pass(move,true);pass(reb);pass(pts,true);pass(soft);pass(move);pass(del)}
+ return adj}
+/* q를 주면 그 쿼터만 집계하고, 교체는 처음부터 따라간다 */
+function replay(d,q=0){
+ const T=(d.boxscore?.players||[]).map(x=>x.team.id);if(T.length<2)return null;
+ const C=clean(d),PL=C.plays,ref=lineupRef(PL),snap={};
+ const R={T,on:{},p:{},b:{},sum:{},lead:{},ev:[],soft:[],n:0},name={},tm={},home=(comp(d).competitors||[]).find(x=>x.homeAway==='home')?.team?.id;let use=true,pq=0,pc=0,W=0,n=0,dup='';const off={};
+ d.boxscore.players.forEach(x=>{const t=x.team.id;R.on[t]=[...C.start[t]];R.sum[t]=zero();(x.statistics?.[0]?.athletes||[]).forEach(a=>{const i=a.athlete.id;tm[i]=t;name[a.athlete.displayName]=i;R.p[i]={us:zero(),them:zero()};R.b[i]={sec:0,pm:0};BK.forEach(k=>R.b[i][k]=0)})});
+ const B=(i,k,v=1,far)=>{if(use&&R.b[i]){R.b[i][k]+=v;if(!q)R.ev.push({n,i,k,v,w:W,on:R.on[tm[i]].slice(),far,end:pc<=2})}};
+ const soft=(i,v)=>{if(!q&&R.b[i])R.soft.push({i,w:W,v})};
+ const tick=(n,c)=>{if(n!==pq){pq=n;pc=plen(n)}if(c>=0&&c<pc){if(!q||n===q)for(const t of T)for(const i of R.on[t])if(R.b[i])R.b[i].sec+=pc-c;pc=c}};
+ const add=(t,k,v=1,on=R.on)=>{if(!use||!R.sum[t])return;R.sum[t][k]+=v;for(const o of T)for(const i of on[o])if(R.p[i])R.p[i][o===t?'us':'them'][k]+=v};
+ for(const e of PL){let t=e.team?.id;const x=e.text||'',ty=e.type?.text||'',P=pid(e),on0=snap[ref.get(n)]||R.on,on=e.scoringPlay?Object.fromEntries(T.map(k=>[k,C.lu[k]?.get(e)||on0[k]])):on0;W=e.period?.number||pq;tick(W,clk(e));use=!q||W===q;if(use){R.n++;const g=e.homeScore-e.awayScore;for(const k of T)R.lead[k]=Math.max(R.lead[k]||0,k===home?g:-g)}
+  if(/foul/i.test(ty))snap[n]={[T[0]]:[...R.on[T[0]]],[T[1]]:[...R.on[T[1]]]};
+  n++;
+  if(isSub(e)){const a=R.on[t],i=a?a.indexOf(P[1]):-1;if(i>=0&&P[0]&&!a.includes(P[0]))a[i]=P[0];continue}
+  /* 공격자 파울은 파울과 턴오버로 두 번 적히거나 턴오버로만 적힌다. 더블 파울은 두 선수 모두에게 준다 */
+  if(/double personal/i.test(ty)){B(P[0],'PF');if(P[1])B(P[1],'PF')}
+  else if(/technical/i.test(ty)&&!e.shootingPlay)for(const nm in name){if(x.includes(nm))soft(name[nm],{PF:1})}
+  else if(/foul/i.test(ty)){const o=/turnover/i.test(ty),z=off[P[0]],c=clk(e);if(z&&z.w===W&&z.o!==o&&Math.abs(z.c-c)<=5)delete off[P[0]];else{B(P[0],'PF');off[P[0]]={w:W,c,o}}}
+  if(/free throw/i.test(ty+x)&&e.shootingPlay){add(t,'fta',1,on);B(P[0],'FTA');if(e.scoringPlay){add(t,'pts',1,on);B(P[0],'FTM');B(P[0],'PTS')}continue}
+  /* 쿼터 끝의 실패한 heave 슛은 공식 야투 시도에서 빠진다 */
+  if(/heave/i.test(ty+x)&&!e.scoringPlay){soft(P[0],{FGA:1,'3PA':1});if(/ blocks /.test(x)&&P.length>1)B(P[1],'BLK');continue}
+  if(/^No Shot/.test(ty)){const k=W+'|'+clk(e)+'|'+x;if(k===dup)continue;dup=k}
+  if(e.shootingPlay){const b=x.match(/ blocks (.+?)\s*'s/);if(b&&name[b[1].trim()])t=tm[name[b[1].trim()]];
+   const three=isThree(e),far=+(x.match(/(\d+)-foot/)||[])[1]>=21;add(t,'fga',1,on);B(P[0],'FGA',1,far);if(three)B(P[0],'3PA');
+   if(e.scoringPlay){const v=+e.scoreValue||0;add(t,'fgm',1,on);add(t,'pts',v,on);B(P[0],'FGM');B(P[0],'PTS',v);if(three)B(P[0],'3PM');if(P.length>1){add(t,'as',1,on);B(P[1],'AST')}}
+   else if(/ blocks /.test(x)&&P.length>1)B(P[1],'BLK');continue}
+  if(/rebound/i.test(ty)&&!/team rebound/i.test(x)&&P.length){add(t,'reb');B(P[0],/offensive/i.test(ty)?'OREB':'DREB')}
+  if(e.shortDescription==='Turnover'||/turnover|traveling/i.test(ty)){add(t,'to');B(P[0],'TO');if(P.length>1&&/ steals\)/.test(x))B(P[1],'STL')}}
+ const c=comp(d).status;if(st(d)==='in'&&c?.period===pq)tick(pq,secs(c.displayClock));
+ for(const i in R.p)R.b[i].pm=R.p[i].us.pts-R.p[i].them.pts;
+ for(const z of C.adj)if(!q||z.w===q){if(z.from)for(const k in z.v)R.b[z.from][k]-=z.v[k];if(z.to)for(const k in z.v2)R.b[z.to][k]+=z.v2[k]}
+ return R}
+const QN=['MIN','PTS','FG','3PT','FT','REB','AST','TO','STL','BLK','OREB','DREB','PF','+/-'];
+const line=(b,sum)=>[sum?'':Math.floor(b.sec/60)+':'+String(Math.floor(b.sec%60)).padStart(2,'0'),b.PTS,b.FGM+'-'+b.FGA,b['3PM']+'-'+b['3PA'],b.FTM+'-'+b.FTA,b.OREB+b.DREB,b.AST,b.TO,b.STL,b.BLK,b.OREB,b.DREB,b.PF,sum?'':sg(b.pm)].map(String);
+const played=b=>b&&(b.sec>0||BK.some(k=>b[k]));
+const total=(R,x)=>{const o={sec:0,pm:0};BK.forEach(k=>o[k]=0);(x.statistics?.[0]?.athletes||[]).forEach(a=>BK.forEach(k=>o[k]+=R.b[a.athlete.id]?.[k]||0));return line(o,1)};
+/* 끝난 경기에서 쿼터를 확정하지 못한 기록을 이름과 함께 알린다 */
+const KN={PTS:'득점',FG:'야투',FT:'자유투','3PT':'3점',REB:'리바운드',AST:'어시스트',TO:'턴오버',STL:'스틸',BLK:'블락',PF:'파울'};
+function qnote(){let t='';if(st(D)==='post'){const R=replay(D),o=[];(D.boxscore?.players||[]).forEach(x=>{const s=x.statistics?.[0]||{},N=s.names||[];(s.athletes||[]).filter(a=>a.stats?.length).forEach(a=>{const l=line(R.b[a.athlete.id]),m=QN.filter((k,i)=>KN[k]&&N.includes(k)&&a.stats[N.indexOf(k)]!==l[i]);if(m.length)o.push(`${esc(a.athlete.shortName)} ${m.map(k=>`${KN[k]}(공식 ${esc(a.stats[N.indexOf(k)])}, 쿼터 합 ${l[QN.indexOf(k)]})`).join(', ')}`)})});
+  if(o.length)t=`<p class="note">경기 뒤 기록이 정정됐지만 몇 쿼터 플레이인지 ESPN에 남지 않은 항목입니다. ${o.join(' · ')}</p>`}
+ return `<p class="note">${qn(per)} 기록은 플레이 기록으로 직접 계산합니다.</p>${t}`}
+const dv=(a,b)=>b?100*a/b:null,ts=s=>dv(s.pts,2*(s.fga+.44*s.fta)),tov=s=>dv(s.to,s.fga+.44*s.fta+s.to),as=s=>dv(s.as,s.fgm),rb=(a,b)=>dv(a.reb,a.reb+b.reb);
+const sub=(a,b)=>{const o={};for(const k in a)o[k]=a[k]-b[k];return o},df=(a,b)=>a==null||b==null?'–':(a-b>0?'+':'')+(a-b).toFixed(1),sg=v=>v>0?'+'+v:''+v;
+
+/* 화면 */
+const msg=()=>bad?`<p class="err">${okAt?'연결이 끊겨 다시 시도하고 있습니다.':'ESPN에 연결하지 못해 다시 시도하고 있습니다. 앱 안의 미리보기라면 크롬에서 열어 주세요.'}</p>`:'';
+function draw(){$('tabs').hidden=!(id&&D);$('top').hidden=$('tabs').hidden||cover;if(!id)return list();if(!D){$('v').innerHTML=(msg()||'<p>박스스코어를 불러오는 중입니다.</p>')+'<button data-a="back" style="padding:0 14px">경기 목록</button>';return}game()}
+function list(){const E=[...(L?.events||[])].sort((a,b)=>(b.status.type.state==='in')-(a.status.type.state==='in')),b=L?.k||'';
+ $('v').innerHTML=`<h1>NBA 자동 박스스코어</h1><p class="note">경기를 누르면 기록이 저절로 갱신됩니다.</p>${msg()}${L?`<div class="day"><button data-a="day" data-v="-1">이전</button><span>${b?new Date(Date.UTC(+b.slice(0,4),b.slice(4,6)-1,+b.slice(6))).toLocaleDateString('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'long'})+(b===kday(Date.now())?' (오늘)':''):''}</span><button data-a="day" data-v="1">다음</button></div>`:bad?'':'<p>경기를 불러오는 중입니다.</p>'}`+
+ E.map(e=>{const c=e.competitions[0],s=e.status,a=c.competitors.find(x=>x.homeAway==='away'),h=c.competitors.find(x=>x.homeAway==='home'),S=s.type.state;
+  return `<button class="g ${S==='in'?'live':''}" data-a="open" data-v="${esc(e.id)}"><span>${esc(tn(a.team))}</span><b>${S==='pre'?'':esc(a.score)}</b><span>${esc(tn(h.team))}</span><b>${S==='pre'?'':esc(h.score)}</b><small>${S==='in'?'진행 중 · '+(s.type.name==='STATUS_HALFTIME'?'하프타임':qn(s.period)+' '+esc(s.displayClock)):S==='post'?'종료':new Date(e.date).toLocaleString('ko-KR',{timeZone:KST,month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}</small></button>`}).join('')+(L&&L.wait?(bad?'':'<p>경기를 불러오는 중입니다.</p>'):L&&!E.length?'<p>이 날짜에는 경기가 없습니다.</p>':'')}
+function game(){const c=comp(D),C=c.competitors||[],a=C.find(x=>x.homeAway==='away')||{team:{}},h=C.find(x=>x.homeAway==='home')||{team:{}},P=D.plays||[],l=P[P.length-1],S=st(D),q=c.status?.period||l?.period?.number,ck=c.status?.displayClock||l?.clock?.displayValue||'';
+ const sc=(x,k)=>S==='pre'?'–':esc(Math.max(+x.score||0,l?+l[k]||0:0));
+ $('top').innerHTML=`<div class="s"><div>${esc(tn(a.team))}<b>${sc(a,'awayScore')}</b></div><div id="clk">${S==='post'?'종료':S==='pre'?'경기 전':esc(ck)}<small>${S==='in'?(c.status?.type?.name==='STATUS_HALFTIME'?'하프타임':qn(q)):''}</small></div><div>${esc(tn(h.team))}<b>${sc(h,'homeScore')}</b></div></div><p id="lastp" class="${tab==='box'&&S!=='pre'?'m':''}">${P.slice(tab==='box'?-3:-1).reverse().map(e=>`<span>${esc(e.text)}</span>`).join('')}</p>`;per=Math.min(per,Math.max(0,...P.map(e=>e.period?.number||0)));
+ $('tabs').innerHTML=[['box','박스'],['team','팀'],['oo','온오프'],['pbp','플레이']].map(([k,n])=>`<button data-a="tab" data-v="${k}" class="${k===tab?'c':''}">${n}</button>`).join('')+`<button class="hide" data-a="cover" aria-pressed="${cover}">${cover?'보이기':'가리기'}</button>`;
+ const old=[...document.querySelectorAll('#v .scroll')].map(x=>x.scrollLeft);
+ $('v').innerHTML=msg()+(S==='pre'?'<p>아직 시작하지 않은 경기입니다. 시작하면 자동으로 채워집니다.</p>':(tab==='pbp'?'':periods(P))+({box,team,oo:onoff,pbp})[tab](C))+
+ `<div class="bar"><button data-a="back" style="padding:0 14px">경기 목록</button><label class="note">갱신 간격 <select id="ev">${[5,10,30].map(n=>`<option value="${n}" ${n===every?'selected':''}>${n}초</option>`).join('')}</select></label></div><p class="note">${okAt?'마지막 갱신 '+new Date(okAt).toLocaleTimeString('ko-KR',{timeZone:KST}):''} · ESPN 데이터</p>`;
+ document.querySelectorAll('#v .scroll').forEach((x,i)=>x.scrollLeft=old[i]||0)}
+function periods(P){const m=Math.max(0,...P.map(e=>e.period?.number||0));return `<div class="per">${Array.from({length:Math.max(4,m)+1},(_,i)=>`<button data-a="per" data-v="${i}" aria-pressed="${i===per}" class="${i===per?'c':''}" ${i>m?'disabled':''}>${i?qn(i):'전체'}</button>`).join('')}</div>`}
+const COL=[['MIN','출전'],['PTS','득점'],['REB','리바'],['AST','어시'],['STL','스틸'],['BLK','블락'],['TO','턴오버'],['PF','파울'],['FG','야투'],['3PT','3점'],['FT','자유투'],['TS','TS%'],['OREB','공리'],['DREB','수리'],['+/-','마진']];
+function val(N,s,k){if(k==='TS'){const f=(s[N.indexOf('FG')]||'').split('-')[1],t=(s[N.indexOf('FT')]||'').split('-')[1],v=dv(+s[N.indexOf('PTS')],2*(+f+.44*+t));return v?v.toFixed(1):'–'}return s[N.indexOf(k)]??''}
+function box(){const R=replay(D,per),live=st(D)==='in'&&(!per||per===comp(D).status?.period),cur={};if(per&&!R?.n)return '<p>이 쿼터의 플레이 기록이 없습니다.</p>';
+ const h=(D.boxscore?.players||[]).map(x=>{const s=x.statistics?.[0]||{},N=per?QN:s.names||s.labels||[],A=(s.athletes||[]).filter(a=>per?played(R.b[a.athlete.id]):a.stats?.length),tot=per?total(R,x):s.totals;
+  const row=(key,n,v,on,sum)=>`<tr class="${on?'on':''} ${sum?'sum':''}"><td class="n">${sum?esc(n):`<button data-a="pl" data-v="${esc(key)}">${esc(n)}</button>`}</td>${COL.map(([k])=>{const z=val(N,v,k),i=id+per+'|'+key+k;cur[i]=z;const f=k!=='MIN'&&i in prev&&prev[i]!==z;return `<td class="${k==='PTS'?'k':''} ${f?'f':''}">${esc(z)}</td>`}).join('')}</tr>`;
+  return `<h2 style="--t:${color(x.team)}">${esc(tn(x.team))}</h2><div class="scroll"><table><tr><th class="n">선수</th>${COL.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${A.map(a=>row(a.athlete.id,a.athlete.shortName||a.athlete.displayName,per?line(R.b[a.athlete.id]):a.stats,live&&(R?.on[x.team.id]||[]).includes(a.athlete.id))).join('')}${tot?.length?row('T'+x.team.id,'팀 합계',tot,0,1):''}</table></div>`}).join('');
+ prev=cur;return h?h+(per?qnote():'')+(live?'<p class="note">주황 점은 지금 코트에 있는 선수, 색이 바뀐 칸은 방금 바뀐 기록입니다.</p>':''):'<p>아직 박스스코어가 없습니다.</p>'}
+/* 선수 창: 이번 시즌 평균과 지난 경기 기록 */
+const PC=new Map;let who='';
+const LOG=['https://site.api.espn.com','https://site.web.api.espn.com'].map(h=>h+'/apis/common/v3/sports/basketball/nba/athletes/');
+async function playerLog(i){
+ const c=PC.get(i);if(c&&Date.now()-c.t<6e5)return c.d;let d;
+ try{d=await get(i+'/gamelog',LOG[0])}catch{d=await get(i+'/gamelog',LOG[1])}
+ PC.set(i,{t:Date.now(),d});return d}
+function findPlayer(i){for(const x of D?.boxscore?.players||[])for(const a of x.statistics?.[0]?.athletes||[])if(a.athlete.id===i)return{a:a.athlete,t:x.team};return null}
+async function openPlayer(i){
+ const f=findPlayer(i);if(!f)return;who=i;const w=$('pl'),show=(h,sub='')=>{const y=w.querySelector('.scroll')?.scrollLeft||0;w.innerHTML=`<div class="ph"><h2 id="pln">${esc(f.a.displayName)}<small>${esc(tn(f.t))}${sub}</small></h2><button data-a="plx">닫기</button></div><div class="pb">${h}</div>`;if(y&&w.querySelector('.scroll'))w.querySelector('.scroll').scrollLeft=y};
+ show('<p>시즌 기록을 불러오는 중입니다.</p>');if(!w.open)w.showModal();w.scrollTop=0;
+ let d;try{d=await playerLog(i)}catch{if(who===i)show(`<p class="err">시즌 기록을 불러오지 못했습니다.</p><p><button data-a="pl" data-v="${esc(i)}" style="padding:0 16px">다시 시도</button></p>`);return}
+ if(who!==i)return;show(playerView(d),d.season?' · '+esc(d.season):seasonName(d))}
+const seasonName=d=>{const m=(d.seasonTypes||[]).map(x=>/^\d{4}-\d\d/.exec(x.displayName||'')?.[0]).find(Boolean);return m?' · '+m+' 시즌':''};
+function playerView(d){
+ const N=d.labels||[],G={},SUM={};
+ /* 시즌 종류별로 묶는다. 이적한 선수는 팀이 달라도 한 시즌으로 합친다 */
+ for(const s of d.seasonTypes||[]){if(/preseason/i.test(s.displayName))continue;const k=/regular/i.test(s.displayName)?'정규시즌':/play-?in/i.test(s.displayName)?'플레이인':/post|playoff/i.test(s.displayName)?'플레이오프':(s.displayName||'').replace(/^\d{4}-\d\d\s*/,'');
+  const g=G[k]??=new Map;(SUM[k]??=[]).push(s.summary?.stats?.find(x=>x.type==='avg')?.stats);for(const c of s.categories||[])if(c.type==='event')for(const e of c.events||[])if(e.stats?.length&&d.events?.[e.eventId])g.set(e.eventId,e.stats)}
+ const n=(v,k)=>+v[N.indexOf(k)]||0,two=(v,k)=>String(v[N.indexOf(k)]||'').split('-').map(Number),day=t=>new Date(t).toLocaleDateString('ko-KR',{timeZone:KST,month:'numeric',day:'numeric'}).replace(/\.\s*/,'/').replace(/\.$/,'');
+ const out=Object.entries(G).filter(([,g])=>g.size).map(([k,g])=>{
+  const L=[...g].map(([id,v])=>({e:d.events[id],v})).sort((a,b)=>new Date(b.e.gameDate)-new Date(a.e.gameDate)),c=L.length,S=k=>L.reduce((s,x)=>s+n(x.v,k),0),S2=k=>L.reduce((s,x)=>{const t=two(x.v,k);return[s[0]+(t[0]||0),s[1]+(t[1]||0)]},[0,0]);
+  const fg=S2('FG'),t3=S2('3PT'),ft=S2('FT'),pc=(a,b)=>b?(100*a/b).toFixed(1):'–',av=k=>(S(k)/c).toFixed(1),TS=(p,a,b)=>pc(p,2*(a+.44*b));
+  const A=[['경기',c],['출전',SUM[k].length===1&&SUM[k][0]?.[N.indexOf('MIN')]||av('MIN')],['득점',av('PTS')],['리바운드',av('REB')],['어시스트',av('AST')],['스틸',av('STL')],['블락',av('BLK')],['턴오버',av('TO')],['야투%',pc(...fg)],['3점%',pc(...t3)],['자유투%',pc(...ft)],['TS%',TS(S('PTS'),fg[1],ft[1])]];
+  const H=[['MIN','출전'],['PTS','득점'],['REB','리바'],['AST','어시'],['STL','스틸'],['BLK','블락'],['TO','턴오버'],['PF','파울'],['FG','야투'],['3PT','3점'],['FT','자유투']];
+  return `<h3>${esc(k)} 평균</h3><div class="avg">${A.map(([a,b])=>`<div><b>${b}</b>${a}</div>`).join('')}</div><h3>${esc(k)} 지난 경기</h3><div class="scroll"><table><tr><th class="n">날짜 · 상대</th><th>결과</th>${H.map(h=>`<th>${h[1]}</th>`).join('')}<th>TS%</th></tr>${L.map(({e,v})=>{const hm=e.homeTeamId===e.team?.id,my=hm?e.homeTeamScore:e.awayTeamScore,op=hm?e.awayTeamScore:e.homeTeamScore;
+   return `<tr><td class="n">${day(e.gameDate)} ${e.atVs==='@'?'@':'vs'} ${esc(tn(e.opponent||{}))}</td><td>${e.gameResult==='W'?'승':e.gameResult==='L'?'패':''} ${esc(my)}-${esc(op)}</td>${H.map(([k])=>`<td class="${k==='PTS'?'k':''}">${esc(v[N.indexOf(k)]??'')}</td>`).join('')}<td>${TS(n(v,'PTS'),two(v,'FG')[1],two(v,'FT')[1])}</td></tr>`}).join('')}</table></div>`}).join('');
+ return out?out+'<p class="note">날짜는 한국 기준입니다. @는 원정 경기입니다.</p>':'<p>이번 시즌에 뛴 경기가 없습니다.</p>'}
+$('pl').addEventListener('click',e=>{if(e.target===$('pl'))$('pl').close()});$('pl').addEventListener('close',()=>{who=''});
+function team(C){const R=per?replay(D,per):null,tv=b=>{const x=D.boxscore.players?.find(p=>p.team.id===b.team.id);if(!x||!R)return{};const v=total(R,x);return{FG:v[2],'3PT':v[3],FT:v[4],Rebounds:v[5],Assists:v[6],Turnovers:v[7],Steals:v[8],Blocks:v[9],'Largest Lead':R.lead[b.team.id]??''}};const l=[...C].sort((a,b)=>(a.homeAway==='home')-(b.homeAway==='home')),n=Math.max(4,...l.map(x=>x.linescores?.length||0)),B=D.boxscore?.teams||[];
+ const W=[['FG','야투'],['3PT','3점'],['FT','자유투'],['Rebounds','리바운드'],['Assists','어시스트'],['Turnovers','턴오버'],['Steals','스틸'],['Blocks','블락'],['Points in Paint','페인트존 득점'],['Fast Break Points','속공 득점'],['Largest Lead','최다 점수 차']].filter(w=>!per||!/Paint|Break/.test(w[0])),V=per?B.map(tv):B.map(b=>Object.fromEntries((b.statistics||[]).map(s=>[s.label,s.displayValue])));
+ return `<h2 style="--t:var(--hot)">쿼터별 점수</h2><div class="scroll"><table><tr><th class="n">팀</th>${Array.from({length:n},(_,i)=>`<th>${qn(i+1)}</th>`).join('')}<th>합계</th></tr>${l.map(x=>`<tr><td class="n">${esc(tn(x.team))}</td>${Array.from({length:n},(_,i)=>`<td>${esc(x.linescores?.[i]?.displayValue??x.linescores?.[i]?.value??'')}</td>`).join('')}<td class="k">${esc(x.score)}</td></tr>`).join('')}</table></div><h2 style="--t:var(--hot)">팀 비교${per?' · '+qn(per):''}</h2><table><tr><th class="n">항목</th>${B.map(b=>`<th>${esc(tn(b.team))}</th>`).join('')}</tr>${W.map(([k,n])=>`<tr><td class="n">${n}</td>${V.map(v=>`<td>${esc(v[k]??'')}</td>`).join('')}</tr>`).join('')}</table>${per?qnote()+'<p class="note">페인트존 득점과 속공 득점은 ESPN이 쿼터별로 주지 않아 전체에서만 보입니다.</p>':''}`}
+function onoff(){const R=replay(D,per);if(!R||!R.n)return '<p>아직 플레이 기록이 없습니다.</p>';let miss=0,H=['마진','TS% 우리','TS% 상대','턴오버% 우리','턴오버% 상대','리바운드%','어시% 우리','어시% 상대'];
+ const h=D.boxscore.players.map((x,j)=>{const t=x.team.id,o=R.T[1-j],s=x.statistics?.[0]||{},pm=(s.names||[]).indexOf('+/-');
+  return `<h2 style="--t:${color(x.team)}">${esc(tn(x.team))}</h2><div class="scroll"><table><tr><th class="n">선수</th>${H.map(v=>`<th>${v}</th>`).join('')}</tr>${(s.athletes||[]).filter(a=>per?played(R.b[a.athlete.id]):a.stats?.length).map(a=>{const p=R.p[a.athlete.id],u=p.us,v=p.them,U=sub(R.sum[t],u),V=sub(R.sum[o],v),m=u.pts-v.pts;if(pm>=0&&+a.stats[pm]!==m)miss++;
+  return `<tr><td class="n">${esc(a.athlete.shortName)}</td><td class="k">${sg(m)}</td><td>${df(ts(u),ts(U))}</td><td>${df(ts(v),ts(V))}</td><td>${df(tov(u),tov(U))}</td><td>${df(tov(v),tov(V))}</td><td>${df(rb(u,v),rb(U,V))}</td><td>${df(as(u),as(U))}</td><td>${df(as(v),as(V))}</td></tr>`}).join('')}</table></div>`}).join('');
+ return '<p class="note">코트에 있을 때 값에서 벤치일 때 값을 뺀 차이(%p)입니다. 플레이 기록과 교체로 직접 계산합니다.</p>'+h+(per?'':miss?`<p class="note">선수 ${miss}명은 여기서 계산한 마진이 ESPN 공식 마진과 다릅니다.</p>`:'<p class="note">모든 선수의 마진이 ESPN 공식 마진과 일치합니다.</p>')}
+function pbp(){return (D.plays||[]).slice(-150).reverse().map(e=>`<div class="p"><time>${e.period?.number>4?'OT':(e.period?.number||'')+'Q'} ${esc(e.clock?.displayValue)}</time><span>${esc(e.text)}</span><b>${e.scoringPlay?esc(e.awayScore+'-'+e.homeScore):''}</b></div>`).join('')||'<p>아직 플레이 기록이 없습니다.</p>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const v=b.dataset.v;
+ ({pl(){openPlayer(v)},plx(){$('pl').close()},per(){per=+v;draw()},cover(){cover=!cover;try{localStorage.setItem('nba-cover',cover?'1':'0')}catch{}draw()},open(){id=v;D=null;prev={};tab='box';per=0;okAt=0;draw();load();scrollTo(0,0)},back(){id='';D=null;draw();load();scrollTo(0,0)},tab(){tab=v;draw();scrollTo(0,0)},day(){day=plus(L?.k||day||kday(Date.now()),+v);if(day===kday(Date.now()))day='';L={k:day||kday(Date.now()),events:[],wait:true};draw();load()}})[b.dataset.a]()});
+document.addEventListener('change',e=>{if(e.target.id==='ev'){every=+e.target.value;next()}});
+load();
+}
+</script></body></html>
