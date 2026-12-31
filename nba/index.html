@@ -41,7 +41,7 @@ dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:900px;max-heig
 <script>
 {
 /* 고칠 때마다 1.11, 1.12 … 처럼 뒤 숫자를 1씩 올린다 */
-const VER='1.10';
+const VER='1.11';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const API='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
 const KO={ATL:'애틀랜타',BOS:'보스턴',BKN:'브루클린',CHA:'샬럿',CHI:'시카고',CLE:'클리블랜드',DAL:'댈러스',DEN:'덴버',DET:'디트로이트',GS:'골든스테이트',HOU:'휴스턴',IND:'인디애나',LAC:'LA 클리퍼스',LAL:'LA 레이커스',MEM:'멤피스',MIA:'마이애미',MIL:'밀워키',MIN:'미네소타',NO:'뉴올리언스',NY:'뉴욕',OKC:'오클라호마시티',ORL:'올랜도',PHI:'필라델피아',PHX:'피닉스',POR:'포틀랜드',SAC:'새크라멘토',SA:'샌안토니오',TOR:'토론토',UTAH:'유타',WSH:'워싱턴'};
@@ -250,6 +250,11 @@ function pbp(){return (D.plays||[]).slice(-150).reverse().map(e=>`<div class="p"
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const v=b.dataset.v;
  ({pl(){openPlayer(v)},plx(){$('pl').close()},per(){per=+v;draw()},cover(){cover=!cover;try{localStorage.setItem('nba-cover',cover?'1':'0')}catch{}draw()},open(){id=v;D=null;prev={};tab='box';per=0;okAt=0;draw();load();scrollTo(0,0)},back(){id='';D=null;draw();load();scrollTo(0,0)},tab(){tab=v;draw();scrollTo(0,0)},day(){day=plus(L?.k||day||kday(Date.now()),+v);if(day===kday(Date.now()))day='';L={k:day||kday(Date.now()),events:[],wait:true};draw();load()}})[b.dataset.a]()});
 document.addEventListener('change',e=>{if(e.target.id==='ev'){every=+e.target.value;next()}});
-load();
+/* 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 한 번만 다시 연다 */
+async function newer(){if(!location.protocol.startsWith('http')||id)return;
+ try{const v=(await(await fetch(location.pathname,{cache:'no-cache'})).text()).match(/const VER='([\d.]+)'/)?.[1];
+  if(v&&v!==VER&&!id&&sessionStorage.getItem('nba-ver')!==v){sessionStorage.setItem('nba-ver',v);location.reload()}}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
+load();newer();
 }
 </script></body></html>
