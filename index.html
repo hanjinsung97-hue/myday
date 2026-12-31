@@ -115,6 +115,10 @@
   .cell.sat .num{color:#3b6fb6}.cell.sun .num{color:#d0453a}
   .cell.today .num{background:var(--accent);color:#fff}
   .cell .ev{font-size:10px;line-height:1.25;padding:1px 3px;border-radius:3px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+  .cell .ev.bd{background:#c24d7c}
+  .bdnext{margin-top:10px;font-size:13px;color:var(--accent);font-weight:500}
+  .bdlist{margin-top:16px}
+  .bdlist h3{margin:0 0 4px;font-size:14px}
   .cell .more{font-size:10px;color:var(--muted);text-align:center}
   .dlist{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
   .dlist h3{margin:0 0 8px;font-size:15px}
@@ -331,7 +335,7 @@
       <div class="sub" id="weekLabel"></div>
     </div>
   </div>
-  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.16</span></span></div>
+  <div class="progress"><span id="prog"></span><span style="display:flex;align-items:center"><span class="sync"><span id="sync"></span> · V1.17</span></span></div>
 </header>
 <nav class="drawer" id="drawer" aria-label="메뉴">
   <div class="dscrim" id="dScrim"></div>
@@ -448,6 +452,28 @@
       <button type="button" class="btn ghost" id="ecancel">취소</button>
       <button type="button" class="btn primary" id="esave">저장</button>
     </div>
+  </form>
+</div>
+<div class="scrim" id="bscrim">
+  <form class="sheet" id="bform" autocomplete="off">
+    <h2 id="bTitle">🎂 생일 추가</h2>
+    <label for="bname">이름</label>
+    <input type="text" id="bname" placeholder="예: 엄마" maxlength="20">
+    <label>생일</label>
+    <div class="seg" id="bcal"><button type="button" data-c="solar" class="on" style="flex:1">양력</button><button type="button" data-c="lunar" style="flex:1">음력</button></div>
+    <div class="row" style="margin-top:8px">
+      <div><select id="bmon" aria-label="월"></select></div>
+      <div><select id="bday" aria-label="일"></select></div>
+    </div>
+    <div class="bdnext" id="bnext"></div>
+    <div class="hint" id="bhint"></div>
+    <div class="err" id="berr" style="margin-top:12px"></div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="bdel">삭제</button>
+      <button type="button" class="btn ghost" id="bcancel">닫기</button>
+      <button type="submit" class="btn primary" id="bsave">저장</button>
+    </div>
+    <div class="bdlist" id="blist"></div>
   </form>
 </div>
 <div class="toast" id="toast"></div>
@@ -567,7 +593,7 @@
   const START_H = 9, END_H = 22, STEP = 30;
   const $ = id => document.getElementById(id);
 
-  let state = { tasks: [], events: [], expenses: [], assets: [] };
+  let state = { tasks: [], events: [], expenses: [], assets: [], birthdays: [] };
   const ymd = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   const todayKey = ymd(new Date());
   let selDate = todayKey;
@@ -634,14 +660,14 @@
   async function flush(){
     if(saving){ pending=true; return; }
     saving=true; setSync("저장 중…");
-    try{ await dbDoc.set({ tasks: state.tasks, events: state.events, pin: state.pin||null, hideNba: !!state.hideNba, expenses: state.expenses||[], assets: state.assets||[], updated: Date.now() }); setSync("저장됨"); }
+    try{ await dbDoc.set({ tasks: state.tasks, events: state.events, pin: state.pin||null, hideNba: !!state.hideNba, expenses: state.expenses||[], assets: state.assets||[], birthdays: state.birthdays||[], updated: Date.now() }); setSync("저장됨"); }
     catch(e){ setSync("저장 실패 · 이 기기에만 보관"); }
     saving=false;
     if(pending){ pending=false; flush(); }
   }
 
   const local = lsLoad();
-  if(local && Array.isArray(local.tasks)) state = { tasks: local.tasks, events: Array.isArray(local.events) ? local.events : [], pin: local.pin||null, hideNba: !!local.hideNba, expenses: Array.isArray(local.expenses) ? local.expenses : [], assets: Array.isArray(local.assets) ? local.assets : [] };
+  if(local && Array.isArray(local.tasks)) state = { tasks: local.tasks, events: Array.isArray(local.events) ? local.events : [], pin: local.pin||null, hideNba: !!local.hideNba, expenses: Array.isArray(local.expenses) ? local.expenses : [], assets: Array.isArray(local.assets) ? local.assets : [], birthdays: Array.isArray(local.birthdays) ? local.birthdays : [] };
   try{ migrateWeekSrc(); }catch(e){}
   setSync("이 기기에 저장");
 
@@ -658,9 +684,9 @@
       if(data && data.data && Array.isArray(data.data.tasks)) data = data.data;
       dbDoc = doc; planDb = db; for(const k in planLoaded) delete planLoaded[k]; if(view==="plan") renderPlanner(true);
       if(data && Array.isArray(data.tasks)){
-        state = JSON.parse(JSON.stringify({ tasks: data.tasks, events: Array.isArray(data.events) ? data.events : [], pin: data.pin||null, hideNba: !!data.hideNba, expenses: Array.isArray(data.expenses) ? data.expenses : [], assets: Array.isArray(data.assets) ? data.assets : [] })); if(migrateWeekSrc()) save(); lsSave(); render(); updNbaBtn();
+        state = JSON.parse(JSON.stringify({ tasks: data.tasks, events: Array.isArray(data.events) ? data.events : [], pin: data.pin||null, hideNba: !!data.hideNba, expenses: Array.isArray(data.expenses) ? data.expenses : [], assets: Array.isArray(data.assets) ? data.assets : [], birthdays: Array.isArray(data.birthdays) ? data.birthdays : [] })); if(migrateWeekSrc()) save(); lsSave(); render(); updNbaBtn();
         if(state.pin && !unlocked) showLock("unlock"); else if(!state.pin && lockMode==="unlock") hideLock(); updateLockBtn();
-      } else if(state.tasks.length || state.events.length || (state.assets||[]).length){
+      } else if(state.tasks.length || state.events.length || (state.assets||[]).length || (state.birthdays||[]).length){
         flush();
       }
       setSync("구글 계정에 저장됨");
@@ -740,11 +766,38 @@
     });
   }
 
+  // ---------- 생일 (월간에만 보여요: 주간·위젯·아침 알림에는 안 나와요) ----------
+  // 음력 표: 음력 1999~2100년. 한 해 = (윤달 번호, 없으면 0) + 큰달(30일) 비트<<4, 36진수. 2050년까지는 한국천문연구원 자료 기준, 그 뒤는 계산값
+  const LUNAR_Y0=1999, LUNAR_D0=Date.UTC(1999,1,16)/864e5;
+  const LUNAR="n0w ks0 1uus gc0 wq8 1vhe asg 2edz 10sg zo0 2bzp xg0 gcw wr7 xqo 1wh5 ie8 174g 2kkl 1600 xg0 1uxg gv4 xu8 1wgy lk0 1aae 1aa8 195s 13s5 13u8 gww y8j 1028 21pn n4w z80 1ygm wj4 er4 gxh h5c 1028 2eci 16w0 2k47 15jk wk0 1tcl 8kg i1c 176b 17kg 2lgo 1a1s 15k0 wo6 wog fa8 l78 llc 1aq8 1a1v ks0 1uwn gc0 wq8 1vhh h40 ztc 21lg zo0 2bzs xg0 gcw xqu xu8 hwg 10t0 174g 1600 2c0j 13rk 1uxz gv4 xu8 1wkl lk0 1aa8 2nqc jvk 13so 141c gww y8m 1028 n4w 1aac z80 jw0 1t2r er4".split(" ").map(x=>parseInt(x,36));
+  const LUNAR_M=(()=>{ // 음력 달 목록: 시작일(1970년부터 센 날), 달, 윤달 여부, 길이
+    const out=[]; let at=LUNAR_D0;
+    LUNAR.forEach((v,i)=>{ const leap=v&15; let m=0;
+      for(let j=0;j<(leap?13:12);j++){ const isLeap=leap>0&&j===leap; if(!isLeap) m++; const len=29+((v>>(4+j))&1); out.push({at,y:LUNAR_Y0+i,m,leap:isLeap,len}); at+=len; } });
+    return out; })();
+  // 양력 "YYYY-MM-DD" → 음력 {y,m,d,leap,len}. 표 범위 밖이면 null
+  function lunarOf(k){
+    const [y,m,d]=k.split("-").map(Number), n=Date.UTC(y,m-1,d)/864e5;
+    let lo=0, hi=LUNAR_M.length-1; if(n<LUNAR_M[0].at||n>=LUNAR_M[hi].at+LUNAR_M[hi].len) return null;
+    while(lo<hi){ const c=(lo+hi+1)>>1; if(LUNAR_M[c].at<=n) lo=c; else hi=c-1; }
+    const x=LUNAR_M[lo]; return {y:x.y,m:x.m,d:n-x.at+1,leap:x.leap,len:x.len};
+  }
+  // 없는 날은 그달 마지막 날로: 양력 2/29 → 평년 2/28, 음력 30일 → 작은달 29일
+  function bdayHit(b,k,l){
+    if(b.cal==="lunar") return !!l && !l.leap && l.m===b.m && (l.d===b.d || (b.d===30&&l.len===29&&l.d===29));
+    const [y,m,d]=k.split("-").map(Number);
+    return m===b.m && (d===b.d || (b.m===2&&b.d===29&&d===28&&new Date(y,2,0).getDate()===28));
+  }
+  function bdaysOn(k){ const bs=state.birthdays||[]; if(!bs.length) return []; const l=lunarOf(k); return bs.filter(b=>bdayHit(b,k,l)); }
+  const bdLabel=b=>`${b.cal==="lunar"?"음력":"양력"} ${b.m}월 ${b.d}일`;
+  function bdNext(b){ const d=new Date(todayKey+"T00:00"); for(let i=0;i<800;i++){ const k=ymd(d); if(bdayHit(b,k,b.cal==="lunar"?lunarOf(k):null)) return k; d.setDate(d.getDate()+1); } return ""; }
+  const bdDate=k=>{ const d=new Date(k+"T00:00"); return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[(d.getDay()+6)%7]})`; };
+
   function renderMonth(){
     const board=$("board"); board.innerHTML=""; board.className="board month";
     const y=mCursor.getFullYear(), m=mCursor.getMonth();
     const nav=document.createElement("div"); nav.className="mnav";
-    nav.innerHTML=`<button id="mPrev" aria-label="이전 달">‹</button><b>${y}년 ${m+1}월</b><div style="display:flex;gap:6px"><button class="tday" id="mToday">오늘</button><button id="mNext" aria-label="다음 달">›</button></div>`;
+    nav.innerHTML=`<button id="mPrev" aria-label="이전 달">‹</button><b>${y}년 ${m+1}월</b><div style="display:flex;gap:6px"><button class="tday" id="mBday">🎂 생일</button><button class="tday" id="mToday">오늘</button><button id="mNext" aria-label="다음 달">›</button></div>`;
     board.appendChild(nav);
     const t0=new Date(todayKey+"T00:00");
     const dds=monthEvents().filter(ev=>ev.dday).map(ev=>({ev,n:Math.round((new Date(ev.date+"T00:00")-t0)/86400000)}))
@@ -765,11 +818,13 @@
       const c=document.createElement("div");
       c.className="cell"+(d.getMonth()!==m?" out":"")+(k===todayKey?" today":"")+(k===selDate?" sel":"")+(wd===5?" sat":"")+(wd===6?" sun":"");
       const evs=monthEvents().filter(ev=>ev.date===k).sort(evSort);
-      c.innerHTML=`<div class="num">${d.getDate()}</div>`+evs.slice(0,2).map(ev=>`<div class="ev" style="background:${ev.color}">${esc(ev.title)}</div>`).join("")+(evs.length>2?`<div class="more">+${evs.length-2}</div>`:"");
+      const chips=bdaysOn(k).map(b=>`<div class="ev bd">🎂${esc(b.name)}</div>`).concat(evs.map(ev=>`<div class="ev" style="background:${ev.color}">${esc(ev.title)}</div>`));
+      c.innerHTML=`<div class="num">${d.getDate()}</div>`+chips.slice(0,2).join("")+(chips.length>2?`<div class="more">+${chips.length-2}</div>`:"");
       c.onclick=()=>{ if(selDate===k){ openEvent(null,k); return; } selDate=k; if(d.getMonth()!==m){ mCursor=new Date(d.getFullYear(),d.getMonth(),1); } render(); };
       grid.appendChild(c);
     }
     board.appendChild(grid);
+    $("mBday").onclick=()=>openBday(null);
     $("mPrev").onclick=()=>{ mCursor=new Date(y,m-1,1); render(); };
     $("mNext").onclick=()=>{ mCursor=new Date(y,m+1,1); render(); };
     $("mToday").onclick=()=>{ mCursor=new Date(); mCursor.setDate(1); mCursor.setHours(0,0,0,0); selDate=todayKey; render(); };
@@ -780,7 +835,13 @@
     const box=document.createElement("div"); box.className="dlist";
     box.innerHTML=`<h3>${sd.getMonth()+1}월 ${sd.getDate()}일 (${DAYS[swd]})</h3>`;
     const evs=monthEvents().filter(ev=>ev.date===selDate).sort(evSort);
-    if(!evs.length){ const e=document.createElement("div"); e.className="ss"; e.style.cssText="font-size:13px;color:var(--muted)"; e.textContent="등록된 일정이 없어요."; box.appendChild(e); }
+    const bds=bdaysOn(selDate);
+    bds.forEach(b=>{
+      const it=document.createElement("div"); it.className="ditem";
+      it.innerHTML=`<div class="bar" style="background:#c24d7c"></div><div style="flex:1;min-width:0"><div class="tt">🎂 ${esc(b.name)} 생일</div><div class="ss">매년 · ${bdLabel(b)}</div></div>`;
+      it.onclick=()=>openBday(b); box.appendChild(it);
+    });
+    if(!evs.length&&!bds.length){ const e=document.createElement("div"); e.className="ss"; e.style.cssText="font-size:13px;color:var(--muted)"; e.textContent="등록된 일정이 없어요."; box.appendChild(e); }
     evs.forEach(ev=>{
       const it=document.createElement("div"); it.className="ditem";
       it.innerHTML=`<div class="bar" style="background:${ev.color}"></div><div style="flex:1;min-width:0"><div class="tt">${esc(ev.title)}</div><div class="ss">${evTime(ev)}${ev.memo?" · "+esc(ev.memo):""}</div></div>`;
@@ -926,6 +987,57 @@
   };
   $("ecancel").onclick=closeEvent;
   $("escrim").onclick=e=>{ if(e.target===$("escrim")) closeEvent(); };
+
+  // ---------- 생일 입력 ----------
+  let bEditId=null, bCal="solar", bDelArm=false;
+  for(let m=1;m<=12;m++) $("bmon").add(new Option(m+"월",m));
+  function bDays(){ // 달에 맞춰 일 목록을 바꿔요
+    const m=+$("bmon").value, n=bCal==="lunar"?30:new Date(2024,m,0).getDate(), cur=+$("bday").value||1;
+    $("bday").innerHTML=""; for(let d=1;d<=n;d++) $("bday").add(new Option(d+"일",d)); $("bday").value=Math.min(cur,n); bPreview();
+  }
+  function bPreview(){
+    const b={cal:bCal,m:+$("bmon").value,d:+$("bday").value}, k=bdNext(b);
+    $("bnext").textContent=k?(k===todayKey?"오늘이 생일이에요 🎉":"다음 생일: "+bdDate(k)):"";
+    $("bhint").textContent=bCal==="lunar"?"매년 음력 날짜를 양력으로 바꿔서 월간에 표시해요. 윤달에 태어났어도 평달 날짜로 표시해요."+(b.d===30?" 30일이 없는 해에는 29일에 표시해요.":"")
+      :(b.m===2&&b.d===29?"29일이 없는 해에는 2월 28일에 표시해요.":"매년 같은 날 월간에 표시해요.");
+  }
+  function bSetCal(c){ bCal=c; document.querySelectorAll("#bcal button").forEach(b=>b.classList.toggle("on",b.dataset.c===c)); bDays(); }
+  document.querySelectorAll("#bcal button").forEach(b=>b.onclick=()=>bSetCal(b.dataset.c));
+  $("bmon").onchange=bDays; $("bday").onchange=bPreview;
+  function bDisarm(){ bDelArm=false; $("bdel").textContent="삭제"; }
+  function openBday(b){
+    bEditId=b?b.id:null; $("berr").textContent=""; bDisarm();
+    $("bTitle").textContent=b?"🎂 생일 수정":"🎂 생일 추가"; $("bdel").style.display=b?"":"none";
+    const d=new Date(selDate+"T00:00");
+    $("bname").value=b?b.name:""; $("bmon").value=b?b.m:d.getMonth()+1; bSetCal(b?b.cal:"solar"); $("bday").value=b?b.d:d.getDate(); bPreview();
+    drawBList(); $("bscrim").classList.add("open"); $("bform").scrollTop=0;
+  }
+  function drawBList(){
+    const el=$("blist"), bs=bEditId?[]:(state.birthdays||[]).map(b=>({b,k:bdNext(b)})).sort((x,y)=>x.k<y.k?-1:x.k>y.k?1:0);
+    el.innerHTML=bs.length?`<h3>등록한 생일 ${bs.length}</h3>`:"";
+    bs.forEach(({b,k})=>{ const it=document.createElement("div"); it.className="ditem";
+      it.innerHTML=`<div class="bar" style="background:#c24d7c"></div><div style="flex:1;min-width:0"><div class="tt">${esc(b.name)}</div><div class="ss">${bdLabel(b)}${k?" · 다음 "+bdDate(k):""}</div></div>`;
+      it.onclick=()=>openBday(b); el.appendChild(it); });
+  }
+  function closeBday(){ $("bscrim").classList.remove("open"); bEditId=null; bDisarm(); }
+  $("bform").onsubmit=e=>{
+    e.preventDefault();
+    const name=$("bname").value.trim().replace(/\s*생일$/,"");
+    if(!name){ $("berr").textContent="이름을 입력해 주세요."; return; }
+    const data={name,cal:bCal,m:+$("bmon").value,d:+$("bday").value};
+    if(!state.birthdays) state.birthdays=[];
+    const cur=bEditId&&state.birthdays.find(x=>x.id===bEditId);
+    if(cur) Object.assign(cur,data); else state.birthdays.push(Object.assign({id:uid()},data));
+    save(); render(); toast("저장했어요");
+    if(cur) closeBday(); else openBday(null); // 추가할 때는 이어서 더 넣을 수 있게 열어 둬요
+  };
+  $("bdel").onclick=()=>{
+    if(!bEditId) return;
+    if(!bDelArm){ bDelArm=true; $("bdel").textContent="한 번 더 눌러 삭제"; clearTimeout($("bdel")._t); $("bdel")._t=setTimeout(bDisarm,2500); return; }
+    state.birthdays=(state.birthdays||[]).filter(x=>x.id!==bEditId); save(); closeBday(); render(); toast("삭제했어요");
+  };
+  $("bcancel").onclick=closeBday;
+  $("bscrim").onclick=e=>{ if(e.target===$("bscrim")) closeBday(); };
 
   // ---------- form ----------
   let editing=null, fDays=new Set(), fColor=COLORS[0];
@@ -1317,7 +1429,7 @@
   $("acctSheet").onclick=e=>{ if(e.target===$("acctSheet")) $("acctSheet").classList.remove("open"); };
   $("logoutBtn").onclick=()=>{ $("acctSheet").classList.remove("open"); window.appUI.onLogout && window.appUI.onLogout(); };
   $("expBtn").onclick=()=>{
-    const data={app:"naui-ilsang", exported:new Date().toISOString(), timetable:{tasks:state.tasks,events:state.events,expenses:state.expenses||[],assets:state.assets||[],hideNba:!!state.hideNba,pin:state.pin||null}, notes:{notes}};
+    const data={app:"naui-ilsang", exported:new Date().toISOString(), timetable:{tasks:state.tasks,events:state.events,expenses:state.expenses||[],assets:state.assets||[],birthdays:state.birthdays||[],hideNba:!!state.hideNba,pin:state.pin||null}, notes:{notes}};
     const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="나의일상_백업_"+todayKey+".json"; document.body.appendChild(a); a.click(); a.remove();
     toast("백업 파일을 저장했어요");
@@ -1332,7 +1444,7 @@
     try{
       const d=JSON.parse(await f.text()); const t=d.timetable||d;
       if(!Array.isArray(t.tasks)||!Array.isArray(t.events)) throw new Error("형식이 맞지 않아요");
-      state={tasks:t.tasks,events:t.events,expenses:Array.isArray(t.expenses)?t.expenses:[],assets:Array.isArray(t.assets)?t.assets:[],hideNba:!!t.hideNba,pin:t.pin||null};
+      state={tasks:t.tasks,events:t.events,expenses:Array.isArray(t.expenses)?t.expenses:[],assets:Array.isArray(t.assets)?t.assets:[],birthdays:Array.isArray(t.birthdays)?t.birthdays:[],hideNba:!!t.hideNba,pin:t.pin||null};
       if(d.notes&&Array.isArray(d.notes.notes)){ notes=d.notes.notes; notesSave(); }
       save(); if(typeof flush==="function" && dbDoc) flush(); updNbaBtn(); updateLockBtn(); render();
       $("acctSheet").classList.remove("open"); toast("백업을 불러왔어요");
@@ -1346,6 +1458,7 @@
     if($("pdfView").classList.contains("show")){ closePdf(); return true; }
     if($("drawer").classList.contains("open")){ closeMenu(); return true; }
     if($("ascrim").classList.contains("open")){ closeAsset(); return true; }
+    if($("bscrim").classList.contains("open")){ closeBday(); return true; }
     const sheets=["xscrim","escrim","scrim","acctSheet","lockSheet"];
     for(const id of sheets){ const el=$(id); if(el && el.classList.contains("open")){ if(id==="scrim") closeForm(); else if(id==="escrim") closeEvent(); else if(id==="xscrim") closeExp(); else el.classList.remove("open"); return true; } }
     const lk=$("lock"); if(lk.classList.contains("show") && lockMode!=="unlock"){ hideLock(); return true; }
