@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NBA 자동 박스스코어</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-180.png"><meta name="theme-color" content="#1b1613">
 <style>
 :root{color-scheme:light dark;--bg:#fff;--ink:#1b1613;--sub:#665c55;--line:#ddd5ce;--pad:#f2ece6;--hot:#c8420a;--fl:#ffd9a8}
 @media(prefers-color-scheme:dark){:root{--bg:#141210;--ink:#f6f1ec;--sub:#b5aaa1;--line:#3a342f;--pad:#26211d;--hot:#ff8a4c;--fl:#7a3a10}}
@@ -43,7 +44,7 @@ tr.miss td{color:var(--sub)}tr.miss td.w{text-align:left}
 <script>
 {
 /* 고칠 때마다 1.11, 1.12 … 처럼 뒤 숫자를 1씩 올린다 */
-const VER='1.13';
+const VER='1.14';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const API='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
 const KO={ATL:'애틀랜타',BOS:'보스턴',BKN:'브루클린',CHA:'샬럿',CHI:'시카고',CLE:'클리블랜드',DAL:'댈러스',DEN:'덴버',DET:'디트로이트',GS:'골든스테이트',HOU:'휴스턴',IND:'인디애나',LAC:'LA 클리퍼스',LAL:'LA 레이커스',MEM:'멤피스',MIA:'마이애미',MIL:'밀워키',MIN:'미네소타',NO:'뉴올리언스',NY:'뉴욕',OKC:'오클라호마시티',ORL:'올랜도',PHI:'필라델피아',PHX:'피닉스',POR:'포틀랜드',SAC:'새크라멘토',SA:'샌안토니오',TOR:'토론토',UTAH:'유타',WSH:'워싱턴'};
