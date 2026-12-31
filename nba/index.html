@@ -48,7 +48,7 @@ tr.miss td{color:var(--sub)}tr.miss td.w{text-align:left}
 <script>
 {
 /* 고칠 때마다 1.11, 1.12 … 처럼 뒤 숫자를 1씩 올린다 */
-const VER='1.17';
+const VER='1.18';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const API='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
 const KO={ATL:'애틀랜타',BOS:'보스턴',BKN:'브루클린',CHA:'샬럿',CHI:'시카고',CLE:'클리블랜드',DAL:'댈러스',DEN:'덴버',DET:'디트로이트',GS:'골든스테이트',HOU:'휴스턴',IND:'인디애나',LAC:'LA 클리퍼스',LAL:'LA 레이커스',MEM:'멤피스',MIA:'마이애미',MIL:'밀워키',MIN:'미네소타',NO:'뉴올리언스',NY:'뉴욕',OKC:'오클라호마시티',ORL:'올랜도',PHI:'필라델피아',PHX:'피닉스',POR:'포틀랜드',SAC:'새크라멘토',SA:'샌안토니오',TOR:'토론토',UTAH:'유타',WSH:'워싱턴'};
@@ -247,7 +247,14 @@ const LOG=['https://site.api.espn.com','https://site.web.api.espn.com'].map(h=>h
 async function playerLog(i){
  const c=PC.get(i);if(c&&Date.now()-c.t<6e5)return c.d;let d;
  try{d=await get(i+'/gamelog',LOG[0])}catch{d=await get(i+'/gamelog',LOG[1])}
- PC.set(i,{t:Date.now(),d});return d}
+ if(await fill(d,i))PC.set(i,{t:Date.now(),d});return d}
+/* ESPN 경기 목록은 1분 미만으로 뛴 경기를 기록 없이 보낸다. 그런 경기만 박스스코어에서 기록을 가져와 채운다 */
+async function fill(d,i){
+ const has=new Set((d.seasonTypes||[]).flatMap(s=>(s.categories||[]).flatMap(c=>(c.events||[]).filter(e=>e.stats?.length).map(e=>e.eventId)))),ids=Object.keys(d.events||{}).filter(x=>!has.has(x)).slice(0,20);let ok=true;
+ await Promise.all(ids.map(async id=>{try{const g=await get('summary?event='+id),ty=g.header?.season?.type,st=(d.seasonTypes||[]).find(s=>ty===2?/regular/i.test(s.displayName):ty===3&&/post|playoff/i.test(s.displayName));if(!st)return;
+  for(const t of g.boxscore?.players||[]){const b=t.statistics?.[0],a=b?.athletes?.find(a=>a.athlete.id===i);if(!a||a.didNotPlay||!a.stats?.length)continue;const N=b.names||b.labels||[];
+   (st.categories??=[]).push({type:'event',events:[{eventId:id,stats:(d.labels||[]).map(k=>a.stats[N.indexOf(k)]??'')}]})}}catch{ok=false}}));
+ return ok}
 function findPlayer(i){for(const x of D?.boxscore?.players||[])for(const a of x.statistics?.[0]?.athletes||[])if(a.athlete.id===i)return{a:a.athlete,t:x.team};
  for(const c of comp(D).competitors||[]){const z=injuryOf(c.team.id).find(z=>aid(z.athlete)===i)?.athlete||(roster[c.team.id]?.l||[]).find(a=>String(a.id)===i);if(z)return{a:z,t:c.team}}return null}
 /* 선수 창: 탭마다 필요한 데이터를 처음 누를 때 불러온다 */
@@ -299,7 +306,7 @@ async function career(i){const d=await info(i,'/stats'+(post?'?seasontype=3':'')
  const hi=['PTS','REB','AST','STL','BLK','3P%'].map(k=>{const m=ok.filter(x=>k!=='3P%'||+f(x.stats)('3PT')[1]>=2).sort((a,b)=>+g(b.stats)(k)-+g(a.stats)(k))[0];return m&&+g(m.stats)(k)>0?[({PTS:'득점',REB:'리바운드',AST:'어시스트',STL:'스틸',BLK:'블락','3P%':'3점%'})[k],esc(g(m.stats)(k)),y(m)]:null}).filter(Boolean);
  const tl=T?.labels||[],tt=k=>T?.totals?.[tl.indexOf(k)],mk=k=>String(tt(k)||'').split('-')[0],xl=X?.labels||[],xt=k=>X?.totals?.[xl.indexOf(k)],GP=g(A.totals||[])('GP');
  const sum=T?.totals?tiles([['경기',num(GP)],['득점',num(tt('PTS'))],['리바운드',num(tt('REB'))],['어시스트',num(tt('AST'))],['스틸',num(tt('STL'))],['블락',num(tt('BLK'))],['3점 성공',num(mk('3PT'))],...(xt('DD2')!=null?[['더블더블',num(xt('DD2')),'트리플더블 '+num(xt('TD3'))]]:[])]):'';
- return sw+`<h3>${post?'플레이오프':'정규시즌'} 통산</h3>${sum}<h3>시즌별 평균</h3><div class="scroll"><table><tr><th class="n">시즌</th><th class="l">팀</th>${C.map(c=>`<th>${c[1]}</th>`).join('')}<th>TS%</th></tr>${S.map(x=>tot(x)?line(y(x),'합계',x.stats,'tt'):line(y(x),esc(team2(x.teamId,x.teamSlug)),x.stats)).join('')}${A.totals?line('통산','',A.totals,'sum'):''}</table></div>${hi.length?`<h3>가장 좋았던 시즌</h3>${tiles(hi)}<p class="note">시즌 평균 기준이고 ${minGP}경기 이상 뛴 시즌만 봅니다.</p>`:''}`+hist}
+ return sw+`<h3>${post?'플레이오프':'정규시즌'} 통산</h3>${sum}<h3>시즌별 평균</h3><div class="scroll"><table><tr><th class="n">시즌</th><th class="l">팀</th>${C.map(c=>`<th>${c[1]}</th>`).join('')}<th>TS%</th></tr>${S.map(x=>tot(x)?line(y(x),'합계',x.stats,'tt'):line(y(x),esc(team2(x.teamId,x.teamSlug)),x.stats)).join('')}${A.totals?line('통산','',A.totals,'sum'):''}</table></div>${hi.length?`<h3>가장 좋았던 시즌</h3>${tiles(hi)}<p class="note">시즌 평균 기준이고 ${minGP}경기 이상 뛴 시즌만 봅니다.</p>`:''}`+hist+'<p class="note">ESPN이 집계한 자료입니다. 방금 끝난 경기는 하루쯤 늦게 들어갈 수 있습니다.</p>'}
 
 const awName=n=>AW[n]||AW[n.replace(/^NBA (?!Cup)/,'').replace(/ Award$/,'')]||n;
 const AW={'MVP':'정규시즌 MVP','Finals MVP':'파이널 MVP','Conference Finals MVP':'컨퍼런스 파이널 MVP','Eastern Conference Finals MVP':'동부 파이널 MVP','Western Conference Finals MVP':'서부 파이널 MVP','All-Star MVP':'올스타전 MVP','All-NBA 1st Team':'올-NBA 퍼스트 팀','All-NBA 2nd Team':'올-NBA 세컨드 팀','All-NBA 3rd Team':'올-NBA 서드 팀','All-Defensive 1st Team':'올-디펜시브 퍼스트 팀','All-Defensive 2nd Team':'올-디펜시브 세컨드 팀','NBA All-Defensive 1st Team':'올-디펜시브 퍼스트 팀','NBA All-Defensive 2nd Team':'올-디펜시브 세컨드 팀','All-Defense 1st Team':'올-디펜시브 퍼스트 팀','All-Defense 2nd Team':'올-디펜시브 세컨드 팀','Defensive Player of the Year':'올해의 수비수','Rookie of the Year':'신인왕','All-Rookie 1st Team':'올-루키 퍼스트 팀','All-Rookie 2nd Team':'올-루키 세컨드 팀','Sixth Man of the Year':'식스맨상','Most Improved Player':'기량발전상','Clutch Player of the Year':'올해의 클러치 선수','NBA Cup MVP':'NBA컵 MVP','NBA Cup All-Tournament Team':'NBA컵 올-토너먼트 팀','In-Season Tournament MVP':'인시즌 토너먼트 MVP','Sportsmanship Award':'스포츠맨십상','Twyman-Stokes Teammate of the Year':'올해의 팀 동료상','AP Player of the Year':'AP 올해의 선수','NABC Player of the Year':'NABC 올해의 선수','Wooden Award':'우든 어워드','Naismith Award':'네이스미스 어워드','1st Team AP All-American':'AP 올아메리칸 퍼스트 팀','2nd Team AP All-American':'AP 올아메리칸 세컨드 팀','3rd Team AP All-American':'AP 올아메리칸 서드 팀'};
@@ -319,7 +326,7 @@ async function splits(i){const d=await info(i,'/splits'),L=d.labels||[],K=(d.spl
  const C=[['GP','경기'],['MIN','출전'],['PTS','득점'],['REB','리바'],['AST','어시'],['STL','스틸'],['BLK','블락'],['TO','턴오버'],['FG%','야투%'],['3P%','3점%'],['FT%','자유투%']],op=[...(K.find(c=>c.name==='byOpponent')?.splits||[])].sort((a,b)=>+g(b.stats)('PTS')-+g(a.stats)('PTS'));
  const top=[t('Home','홈'),t('Road','원정'),t('Wins','이긴 경기'),t('Losses','진 경기')].filter(Boolean);
  return `${top.length?`<h3>상황별 평균 득점</h3>${tiles(top)}`:''}${op.length>3?`<p>가장 많이 넣은 상대는 <b>${esc(nm(op[0].displayName))}</b>(${esc(g(op[0].stats)('PTS'))}점), 가장 막힌 상대는 <b>${esc(nm(op[op.length-1].displayName))}</b>(${esc(g(op[op.length-1].stats)('PTS'))}점)입니다.</p>`:''}`+
- K.map(c=>`<h3>${esc(SC2[c.name]||c.displayName)}</h3><div class="scroll"><table><tr><th class="n">구분</th>${C.map(x=>`<th>${x[1]}</th>`).join('')}<th>TS%</th></tr>${(c.name==='byOpponent'?op:c.splits).map(s=>`<tr><td class="n">${esc(nm(s.displayName))}</td>${C.map(([k])=>`<td class="${k==='PTS'?'k':''}">${esc(g(s.stats)(k))}</td>`).join('')}<td>${tsa(g(s.stats),f(s.stats))}</td></tr>`).join('')}</table></div>`).join('')}
+ K.map(c=>`<h3>${esc(SC2[c.name]||c.displayName)}</h3><div class="scroll"><table><tr><th class="n">구분</th>${C.map(x=>`<th>${x[1]}</th>`).join('')}<th>TS%</th></tr>${(c.name==='byOpponent'?op:c.splits).map(s=>`<tr><td class="n">${esc(nm(s.displayName))}</td>${C.map(([k])=>`<td class="${k==='PTS'?'k':''}">${esc(g(s.stats)(k))}</td>`).join('')}<td>${tsa(g(s.stats),f(s.stats))}</td></tr>`).join('')}</table></div>`).join('')+'<p class="note">ESPN이 집계한 자료입니다. 방금 끝난 경기는 하루쯤 늦게 들어갈 수 있습니다.</p>'}
 
 const CORE='https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/',usd=v=>'$'+Math.round(v).toLocaleString('en-US');
 async function salary(i){const k=i+'$',c=IC.get(k);let l=c?.d;
@@ -356,7 +363,8 @@ function playerView(d,miss,fail){
  const out=Object.entries(G).filter(([k,g])=>g.size||miss?.[k]?.length).map(([k,g])=>{
   const M=miss?.[k]||[],L=[...g].map(([id,v])=>({id,e:d.events[id],v})),c=L.length,A0=[...L,...M].sort((a,b)=>new Date(b.e.gameDate)-new Date(a.e.gameDate)),S=k=>L.reduce((s,x)=>s+n(x.v,k),0),S2=k=>L.reduce((s,x)=>{const t=two(x.v,k);return[s[0]+(t[0]||0),s[1]+(t[1]||0)]},[0,0]);
   const fg=S2('FG'),t3=S2('3PT'),ft=S2('FT'),pc=(a,b)=>b?(100*a/b).toFixed(1):'–',av=k=>(S(k)/c).toFixed(1),TS=(p,a,b)=>pc(p,2*(a+.44*b));
-  const A=[['경기',c],['출전',SUM[k].length===1&&SUM[k][0]?.[N.indexOf('MIN')]||av('MIN')],['득점',av('PTS')],['리바운드',av('REB')],['어시스트',av('AST')],['스틸',av('STL')],['블락',av('BLK')],['턴오버',av('TO')],['야투%',pc(...fg)],['3점%',pc(...t3)],['자유투%',pc(...ft)],['TS%',TS(S('PTS'),fg[1],ft[1])]];
+  const Z=SUM[k]?.length===1&&SUM[k][0],fresh=Z&&['PTS','REB','AST'].every(q=>Math.abs(n(Z,q)-S(q)/c)<.051);
+  const A=[['경기',c],['출전',fresh&&Z[N.indexOf('MIN')]||av('MIN')],['득점',av('PTS')],['리바운드',av('REB')],['어시스트',av('AST')],['스틸',av('STL')],['블락',av('BLK')],['턴오버',av('TO')],['야투%',pc(...fg)],['3점%',pc(...t3)],['자유투%',pc(...ft)],['TS%',TS(S('PTS'),fg[1],ft[1])]];
   const H=[['MIN','출전'],['PTS','득점'],['REB','리바'],['AST','어시'],['STL','스틸'],['BLK','블락'],['TO','턴오버'],['PF','파울'],['FG','야투'],['3PT','3점'],['FT','자유투']];
   const cell=(id,e)=>{const t=`${day(e.gameDate)} ${e.atVs==='@'?'@':'vs'} ${esc(tn(e.opponent||{}))}`,b=go(id);return b?b+t+'</button>':t};
   const ti=(seasonName(d).replace(/^ · | 시즌$/g,'')+' '+k).trim(),P=L.slice().sort((a,b)=>new Date(b.e.gameDate)-new Date(a.e.gameDate)),avn=(m,q)=>(P.slice(0,m).reduce((s,x)=>s+n(x.v,q),0)/m).toFixed(1),dd=x=>['PTS','REB','AST','STL','BLK'].filter(q=>n(x.v,q)>=10).length,hi=[['PTS','득점'],['REB','리바운드'],['AST','어시스트'],['STL','스틸'],['BLK','블락']].map(([q,nm])=>{const m=P.slice().sort((a,b)=>n(b.v,q)-n(a.v,q))[0];return m&&n(m.v,q)?`<li><span>${nm}</span><b>${n(m.v,q)}</b><span>${cell(m.id,m.e)}</span></li>`:''}).join('');
