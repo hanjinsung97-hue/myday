@@ -34,11 +34,14 @@ td.n button{background:none;border-radius:0;min-height:36px;margin:-8px 0;paddin
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:900px;max-height:92dvh;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;overflow-y:auto;overscroll-behavior:contain}dialog::backdrop{background:#000a}
 .ph{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}.ph h2{margin:0;font-size:22px;line-height:1.2;display:block}.ph h2::before{content:none}.ph small{display:block;font-size:14px;font-weight:400;color:var(--sub)}.ph button{padding:0 16px;flex:none}
 .pb{padding:0 14px 32px}.pb .n{max-width:none}.pb h3{font-size:17px;margin:20px 0 6px}.avg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.avg div{background:var(--pad);border-radius:8px;padding:8px 6px;text-align:center;font-size:13px;color:var(--sub)}.avg b{display:block;font-size:20px;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums}
+.ver{font-size:14px;font-weight:600;color:var(--sub);white-space:nowrap}
 [hidden]{display:none!important}
 </style></head><body>
 <header id="top" hidden></header><nav class="tabs" id="tabs" hidden></nav><dialog id="pl" aria-labelledby="pln"></dialog><main class="wrap" id="v"><p>경기를 불러오는 중입니다.</p></main>
 <script>
 {
+/* 고칠 때마다 1.11, 1.12 … 처럼 뒤 숫자를 1씩 올린다 */
+const VER='1.10';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const API='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
 const KO={ATL:'애틀랜타',BOS:'보스턴',BKN:'브루클린',CHA:'샬럿',CHI:'시카고',CLE:'클리블랜드',DAL:'댈러스',DEN:'덴버',DET:'디트로이트',GS:'골든스테이트',HOU:'휴스턴',IND:'인디애나',LAC:'LA 클리퍼스',LAL:'LA 레이커스',MEM:'멤피스',MIA:'마이애미',MIL:'밀워키',MIN:'미네소타',NO:'뉴올리언스',NY:'뉴욕',OKC:'오클라호마시티',ORL:'올랜도',PHI:'필라델피아',PHX:'피닉스',POR:'포틀랜드',SAC:'새크라멘토',SA:'샌안토니오',TOR:'토론토',UTAH:'유타',WSH:'워싱턴'};
@@ -187,7 +190,7 @@ const sub=(a,b)=>{const o={};for(const k in a)o[k]=a[k]-b[k];return o},df=(a,b)=
 const msg=()=>bad?`<p class="err">${okAt?'연결이 끊겨 다시 시도하고 있습니다.':'ESPN에 연결하지 못해 다시 시도하고 있습니다. 앱 안의 미리보기라면 크롬에서 열어 주세요.'}</p>`:'';
 function draw(){$('tabs').hidden=!(id&&D);$('top').hidden=$('tabs').hidden||cover;if(!id)return list();if(!D){$('v').innerHTML=(msg()||'<p>박스스코어를 불러오는 중입니다.</p>')+'<button data-a="back" style="padding:0 14px">경기 목록</button>';return}game()}
 function list(){const E=[...(L?.events||[])].sort((a,b)=>(b.status.type.state==='in')-(a.status.type.state==='in')),b=L?.k||'';
- $('v').innerHTML=`<h1>NBA 자동 박스스코어</h1><p class="note">경기를 누르면 기록이 저절로 갱신됩니다.</p>${msg()}${L?`<div class="day"><button data-a="day" data-v="-1">이전</button><span>${b?new Date(Date.UTC(+b.slice(0,4),b.slice(4,6)-1,+b.slice(6))).toLocaleDateString('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'long'})+(b===kday(Date.now())?' (오늘)':''):''}</span><button data-a="day" data-v="1">다음</button></div>`:bad?'':'<p>경기를 불러오는 중입니다.</p>'}`+
+ $('v').innerHTML=`<h1>NBA 자동 박스스코어 <small class="ver">V${VER}</small></h1><p class="note">경기를 누르면 기록이 저절로 갱신됩니다.</p>${msg()}${L?`<div class="day"><button data-a="day" data-v="-1">이전</button><span>${b?new Date(Date.UTC(+b.slice(0,4),b.slice(4,6)-1,+b.slice(6))).toLocaleDateString('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'long'})+(b===kday(Date.now())?' (오늘)':''):''}</span><button data-a="day" data-v="1">다음</button></div>`:bad?'':'<p>경기를 불러오는 중입니다.</p>'}`+
  E.map(e=>{const c=e.competitions[0],s=e.status,a=c.competitors.find(x=>x.homeAway==='away'),h=c.competitors.find(x=>x.homeAway==='home'),S=s.type.state;
   return `<button class="g ${S==='in'?'live':''}" data-a="open" data-v="${esc(e.id)}"><span>${esc(tn(a.team))}</span><b>${S==='pre'?'':esc(a.score)}</b><span>${esc(tn(h.team))}</span><b>${S==='pre'?'':esc(h.score)}</b><small>${S==='in'?'진행 중 · '+(s.type.name==='STATUS_HALFTIME'?'하프타임':qn(s.period)+' '+esc(s.displayClock)):S==='post'?'종료':new Date(e.date).toLocaleString('ko-KR',{timeZone:KST,month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}</small></button>`}).join('')+(L&&L.wait?(bad?'':'<p>경기를 불러오는 중입니다.</p>'):L&&!E.length?'<p>이 날짜에는 경기가 없습니다.</p>':'')}
 function game(){const c=comp(D),C=c.competitors||[],a=C.find(x=>x.homeAway==='away')||{team:{}},h=C.find(x=>x.homeAway==='home')||{team:{}},P=D.plays||[],l=P[P.length-1],S=st(D),q=c.status?.period||l?.period?.number,ck=c.status?.displayClock||l?.clock?.displayValue||'';
@@ -196,7 +199,7 @@ function game(){const c=comp(D),C=c.competitors||[],a=C.find(x=>x.homeAway==='aw
  $('tabs').innerHTML=[['box','박스'],['team','팀'],['oo','온오프'],['pbp','플레이']].map(([k,n])=>`<button data-a="tab" data-v="${k}" class="${k===tab?'c':''}">${n}</button>`).join('')+`<button class="hide" data-a="cover" aria-pressed="${cover}">${cover?'보이기':'가리기'}</button>`;
  const old=[...document.querySelectorAll('#v .scroll')].map(x=>x.scrollLeft);
  $('v').innerHTML=msg()+(S==='pre'?'<p>아직 시작하지 않은 경기입니다. 시작하면 자동으로 채워집니다.</p>':(tab==='pbp'?'':periods(P))+({box,team,oo:onoff,pbp})[tab](C))+
- `<div class="bar"><button data-a="back" style="padding:0 14px">경기 목록</button><label class="note">갱신 간격 <select id="ev">${[5,10,30].map(n=>`<option value="${n}" ${n===every?'selected':''}>${n}초</option>`).join('')}</select></label></div><p class="note">${okAt?'마지막 갱신 '+new Date(okAt).toLocaleTimeString('ko-KR',{timeZone:KST}):''} · ESPN 데이터</p>`;
+ `<div class="bar"><button data-a="back" style="padding:0 14px">경기 목록</button><label class="note">갱신 간격 <select id="ev">${[5,10,30].map(n=>`<option value="${n}" ${n===every?'selected':''}>${n}초</option>`).join('')}</select></label></div><p class="note">${okAt?'마지막 갱신 '+new Date(okAt).toLocaleTimeString('ko-KR',{timeZone:KST}):''} · ESPN 데이터 · V${VER}</p>`;
  document.querySelectorAll('#v .scroll').forEach((x,i)=>x.scrollLeft=old[i]||0)}
 function periods(P){const m=Math.max(0,...P.map(e=>e.period?.number||0));return `<div class="per">${Array.from({length:Math.max(4,m)+1},(_,i)=>`<button data-a="per" data-v="${i}" aria-pressed="${i===per}" class="${i===per?'c':''}" ${i>m?'disabled':''}>${i?qn(i):'전체'}</button>`).join('')}</div>`}
 const COL=[['MIN','출전'],['PTS','득점'],['REB','리바'],['AST','어시'],['STL','스틸'],['BLK','블락'],['TO','턴오버'],['PF','파울'],['FG','야투'],['3PT','3점'],['FT','자유투'],['TS','TS%'],['OREB','공리'],['DREB','수리'],['+/-','마진']];
